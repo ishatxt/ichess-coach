@@ -80,6 +80,7 @@
         "engine/torch.js",
         "engine/torch.wasm",
         "offscreen/lru-cache.js",
+        "offscreen/daemon-client.js",
         "overlay/index.html",
         "pgn/index.html",
         "pgn/ichess-theme.css",

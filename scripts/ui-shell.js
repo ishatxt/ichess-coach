@@ -397,6 +397,113 @@
       transform: scale(1.12);
     }
 
+    .ic-select,
+    .ic-input {
+      appearance: none;
+      border: 1px solid var(--ic-border-strong);
+      background: var(--ic-surface);
+      color: var(--ic-text);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 6px 9px;
+      border-radius: 7px;
+      outline: none;
+      transition: border-color 0.16s var(--ic-ease), background 0.16s var(--ic-ease);
+    }
+    .ic-select {
+      cursor: pointer;
+      min-width: 138px;
+      padding-right: 26px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a8b5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+    }
+    .ic-light .ic-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235c574f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+    .ic-input {
+      font-family: ui-monospace, SFMono-Regular, "Space Mono", monospace;
+      font-size: 11px;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+    .ic-input:focus,
+    .ic-select:focus {
+      border-color: var(--ic-accent);
+    }
+    .ic-input.ic-invalid {
+      border-color: var(--ic-crimson);
+    }
+    .ic-row-stack {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 7px;
+    }
+    .ic-inline-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .ic-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .ic-field-label {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--ic-text-muted);
+    }
+    .ic-status-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--ic-text-secondary);
+      min-width: 0;
+    }
+    .ic-status-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ic-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--ic-text-muted);
+    }
+    .ic-status-dot.ic-on { background: var(--ic-emerald); }
+    .ic-status-dot.ic-fallback { background: var(--ic-amber); }
+    .ic-status-dot.ic-err { background: var(--ic-crimson); }
+    .ic-mini-btn {
+      appearance: none;
+      border: 1px solid var(--ic-border-strong);
+      background: var(--ic-surface);
+      color: var(--ic-text);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.14s var(--ic-ease), background 0.14s var(--ic-ease);
+    }
+    .ic-mini-btn:hover:not(:disabled) {
+      border-color: var(--ic-accent);
+      background: var(--ic-surface-3);
+    }
+    .ic-mini-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .ic-error-note {
+      font-size: 10.5px;
+      color: var(--ic-crimson);
+      line-height: 1.3;
+    }
+
     /* Switch */
     .ic-switch {
       position: relative;
@@ -1135,6 +1242,10 @@
     onToggleEvalBar,
     onOpenPgn,
     onReset,
+    getDaemonStatus,
+    probeDaemon,
+    onDaemonConfigChange,
+    onDaemonStatus,
   }) {
     const root = ensureRoot();
     setTheme(config.menuTheme || "dark");
@@ -1155,8 +1266,14 @@
     panel.setAttribute("aria-modal", "true");
     panel.setAttribute("aria-label", "iChess Coach settings");
 
+    let detachDaemonStatus = null;
+
     function close() {
       document.removeEventListener("keydown", onKeyDown);
+      if (typeof detachDaemonStatus === "function") {
+        detachDaemonStatus();
+        detachDaemonStatus = null;
+      }
       closeOverlay(overlay);
     }
 
@@ -1371,6 +1488,240 @@
     addToggle("Evaluation Bar", "Live Komodo evaluation beside board", "showEval", onToggleEvalBar);
 
     body.appendChild(reviewGroup);
+
+    // Native Rust Engine Daemon section (optional; seamless WASM fallback)
+    const daemonLabel = document.createElement("div");
+    daemonLabel.className = "ic-section-label";
+    daemonLabel.textContent = "Engine Backend";
+    body.appendChild(daemonLabel);
+
+    const daemonGroup = document.createElement("div");
+    daemonGroup.className = "ic-row-group";
+
+    // Backend select row
+    const backendRow = document.createElement("div");
+    backendRow.className = "ic-row";
+    const backendMeta = document.createElement("div");
+    backendMeta.className = "ic-row-meta";
+    const backendTitle = document.createElement("label");
+    backendTitle.className = "ic-row-label";
+    backendTitle.textContent = "Backend";
+    backendTitle.htmlFor = "ic-daemon-backend";
+    const backendHelp = document.createElement("span");
+    backendHelp.className = "ic-row-help";
+    backendHelp.textContent = "Falls back to WASM automatically";
+    backendMeta.appendChild(backendTitle);
+    backendMeta.appendChild(backendHelp);
+
+    const backendSelect = document.createElement("select");
+    backendSelect.id = "ic-daemon-backend";
+    backendSelect.className = "ic-select";
+    [
+      { value: "auto", label: "Auto (Prefer Native)" },
+      { value: "wasm", label: "WASM Only" },
+      { value: "daemon", label: "Native Daemon" },
+    ].forEach((optData) => {
+      const opt = document.createElement("option");
+      opt.value = optData.value;
+      opt.textContent = optData.label;
+      if ((config.engineBackend || "auto") === optData.value) opt.selected = true;
+      backendSelect.appendChild(opt);
+    });
+    backendRow.appendChild(backendMeta);
+    backendRow.appendChild(backendSelect);
+    daemonGroup.appendChild(backendRow);
+
+    // Live daemon status row
+    const statusRow = document.createElement("div");
+    statusRow.className = "ic-row";
+    const statusLine = document.createElement("div");
+    statusLine.className = "ic-status-line";
+    const statusDot = document.createElement("span");
+    statusDot.className = "ic-status-dot";
+    const statusText = document.createElement("span");
+    statusText.className = "ic-status-text";
+    statusText.textContent = "Checking daemon...";
+    statusLine.appendChild(statusDot);
+    statusLine.appendChild(statusText);
+
+    const testBtn = document.createElement("button");
+    testBtn.type = "button";
+    testBtn.className = "ic-mini-btn";
+    testBtn.textContent = "Test";
+    statusRow.appendChild(statusLine);
+    statusRow.appendChild(testBtn);
+    daemonGroup.appendChild(statusRow);
+
+    // Loopback URL + Threads/Hash row
+    const urlRow = document.createElement("div");
+    urlRow.className = "ic-row ic-row-stack";
+    const urlField = document.createElement("div");
+    urlField.className = "ic-field";
+    const urlLabel = document.createElement("label");
+    urlLabel.className = "ic-field-label";
+    urlLabel.htmlFor = "ic-daemon-url";
+    urlLabel.textContent = "Daemon WebSocket URL (loopback only)";
+    const urlInput = document.createElement("input");
+    urlInput.id = "ic-daemon-url";
+    urlInput.className = "ic-input";
+    urlInput.type = "text";
+    urlInput.spellcheck = false;
+    urlInput.value = config.daemonUrl || "ws://127.0.0.1:27182";
+    const urlErr = document.createElement("div");
+    urlErr.className = "ic-error-note";
+    urlErr.hidden = true;
+    urlField.appendChild(urlLabel);
+    urlField.appendChild(urlInput);
+    urlField.appendChild(urlErr);
+
+    const tuningGrid = document.createElement("div");
+    tuningGrid.className = "ic-inline-grid";
+
+    const threadsField = document.createElement("div");
+    threadsField.className = "ic-field";
+    const threadsLbl = document.createElement("label");
+    threadsLbl.className = "ic-field-label";
+    threadsLbl.htmlFor = "ic-daemon-threads";
+    threadsLbl.textContent = "Threads (0 = auto)";
+    const threadsInput = document.createElement("input");
+    threadsInput.id = "ic-daemon-threads";
+    threadsInput.className = "ic-input";
+    threadsInput.type = "number";
+    threadsInput.min = "0";
+    threadsInput.max = "256";
+    threadsInput.value = String(config.daemonThreads ?? 0);
+    threadsField.appendChild(threadsLbl);
+    threadsField.appendChild(threadsInput);
+
+    const hashField = document.createElement("div");
+    hashField.className = "ic-field";
+    const hashLbl = document.createElement("label");
+    hashLbl.className = "ic-field-label";
+    hashLbl.htmlFor = "ic-daemon-hash";
+    hashLbl.textContent = "Hash (MB)";
+    const hashInput = document.createElement("input");
+    hashInput.id = "ic-daemon-hash";
+    hashInput.className = "ic-input";
+    hashInput.type = "number";
+    hashInput.min = "16";
+    hashInput.max = "8192";
+    hashInput.step = "16";
+    hashInput.value = String(config.daemonHashMb ?? 256);
+    hashField.appendChild(hashLbl);
+    hashField.appendChild(hashInput);
+
+    tuningGrid.appendChild(threadsField);
+    tuningGrid.appendChild(hashField);
+    urlRow.appendChild(urlField);
+    urlRow.appendChild(tuningGrid);
+    daemonGroup.appendChild(urlRow);
+
+    function validateUrlLocally(raw) {
+      try {
+        const parsed = new URL(String(raw || "").trim());
+        if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") {
+          return "Use ws:// or wss://";
+        }
+        if (parsed.username || parsed.password) {
+          return "Credentials are not allowed";
+        }
+        if (parsed.search || parsed.hash) {
+          return "Query strings and fragments are not allowed";
+        }
+        const host = parsed.hostname.toLowerCase();
+        if (host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]" && host !== "::1") {
+          return "Only 127.0.0.1, localhost, or [::1] allowed";
+        }
+        return null;
+      } catch (_) {
+        return "Invalid WebSocket URL";
+      }
+    }
+
+    function renderDaemonSnapshot(snap) {
+      const daemon = snap && snap.daemon ? snap.daemon : snap;
+      const mode = config.engineBackend || "auto";
+      urlRow.hidden = mode === "wasm";
+      testBtn.disabled = mode === "wasm";
+      statusDot.className = "ic-status-dot";
+
+      if (mode === "wasm") {
+        statusText.textContent = "WASM Only (native daemon disabled)";
+        return;
+      }
+      if (daemon && daemon.urlValid === false) {
+        statusDot.classList.add("ic-err");
+        statusText.textContent = "Invalid daemon URL · using WASM";
+        return;
+      }
+      if (daemon && daemon.connected) {
+        statusDot.classList.add("ic-on");
+        const label = daemon.engineName || "Native Engine";
+        const th = daemon.threads ? ` · ${daemon.threads}T` : "";
+        statusText.textContent = `Connected: ${label}${th}`;
+        return;
+      }
+      statusDot.classList.add("ic-fallback");
+      statusText.textContent = "Offline · WASM fallback active";
+    }
+
+    function pushDaemonSettings() {
+      const err = validateUrlLocally(urlInput.value);
+      urlInput.classList.toggle("ic-invalid", Boolean(err));
+      urlErr.hidden = !err;
+      urlErr.textContent = err || "";
+      const partial = {
+        engineBackend: backendSelect.value,
+        daemonThreads: Math.max(0, Math.min(256, Number(threadsInput.value) || 0)),
+        daemonHashMb: Math.max(16, Math.min(8192, Number(hashInput.value) || 256)),
+      };
+      if (!err) {
+        partial.daemonUrl = urlInput.value.trim();
+        config.daemonUrl = partial.daemonUrl;
+      }
+      config.engineBackend = partial.engineBackend;
+      config.daemonThreads = partial.daemonThreads;
+      config.daemonHashMb = partial.daemonHashMb;
+      saveConfig(config);
+      renderDaemonSnapshot(null);
+      if (typeof onDaemonConfigChange === "function") {
+        Promise.resolve(onDaemonConfigChange(partial))
+          .then((res) => renderDaemonSnapshot(res))
+          .catch(() => renderDaemonSnapshot(null));
+      }
+    }
+
+    backendSelect.onchange = pushDaemonSettings;
+    urlInput.onchange = pushDaemonSettings;
+    threadsInput.onchange = pushDaemonSettings;
+    hashInput.onchange = pushDaemonSettings;
+
+    testBtn.onclick = () => {
+      pushDaemonSettings();
+      if (typeof probeDaemon !== "function") return;
+      testBtn.disabled = true;
+      testBtn.textContent = "...";
+      statusText.textContent = "Probing daemon...";
+      Promise.resolve(probeDaemon())
+        .then((res) => renderDaemonSnapshot(res))
+        .catch(() => renderDaemonSnapshot(null))
+        .finally(() => {
+          testBtn.disabled = (config.engineBackend || "auto") === "wasm";
+          testBtn.textContent = "Test";
+        });
+    };
+
+    renderDaemonSnapshot(null);
+    if (typeof getDaemonStatus === "function") {
+      Promise.resolve(getDaemonStatus())
+        .then((res) => renderDaemonSnapshot(res))
+        .catch(() => {});
+    }
+    if (typeof onDaemonStatus === "function") {
+      detachDaemonStatus = onDaemonStatus((snap) => renderDaemonSnapshot(snap));
+    }
+
+    body.appendChild(daemonGroup);
     panel.appendChild(body);
 
     // Footer
@@ -1410,6 +1761,10 @@
           onToggleEvalBar,
           onOpenPgn,
           onReset,
+          getDaemonStatus,
+          probeDaemon,
+          onDaemonConfigChange,
+          onDaemonStatus,
         });
       }, 170);
     };

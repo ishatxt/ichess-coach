@@ -26,6 +26,18 @@ function toggleCoachMenu() {
         void chrome.runtime.lastError;
       });
     },
+    getDaemonStatus() {
+      return IchessEngineHub.getDaemonStatus();
+    },
+    probeDaemon() {
+      return IchessEngineHub.probeDaemon();
+    },
+    onDaemonConfigChange(partial) {
+      return IchessEngineHub.updateDaemonConfig(partial);
+    },
+    onDaemonStatus(fn) {
+      return IchessEngineHub.onDaemonStatus(fn);
+    },
     onReset() {
       config.coach = 999;
       config.depth2 = 10;
@@ -34,6 +46,16 @@ function toggleCoachMenu() {
       config.showSubtitles = false;
       config.showAccWidget = true;
       config.showEval = false;
+      config.engineBackend = "auto";
+      config.daemonUrl = "ws://127.0.0.1:27182";
+      config.daemonThreads = 0;
+      config.daemonHashMb = 256;
+      IchessEngineHub.updateDaemonConfig({
+        engineBackend: config.engineBackend,
+        daemonUrl: config.daemonUrl,
+        daemonThreads: config.daemonThreads,
+        daemonHashMb: config.daemonHashMb,
+      });
       chrome.storage.local.set({ chessConfig: config });
     },
   });
@@ -55,6 +77,8 @@ const IchessEngineHub = (() => {
   let contextInvalidated = false;
   const pending = new Map(); // reqId -> { resolve, reject, timeoutId, type }
   const reconnectListeners = new Set();
+  const daemonStatusListeners = new Set();
+  let lastDaemonSnapshot = null;
 
   function isContextValid() {
     if (contextInvalidated) return false;
@@ -74,9 +98,23 @@ const IchessEngineHub = (() => {
     }
   }
 
+  function notifyDaemonStatus(snap) {
+    lastDaemonSnapshot = snap;
+    for (const fn of daemonStatusListeners) {
+      try {
+        fn(snap);
+      } catch (_) {}
+    }
+  }
+
   function onPortMessage(message) {
     if (!message || typeof message !== "object") return;
     if (message.type === "PORT_READY" || message.type === "PONG") return;
+
+    if (message.type === "DAEMON_STATUS_PUSH") {
+      notifyDaemonStatus(message);
+      return;
+    }
 
     if (message.type === "ENGINE_RESPONSE" && message.reqId !== undefined) {
       const entry = pending.get(message.reqId);
@@ -230,6 +268,38 @@ const IchessEngineHub = (() => {
     return send("ENGINE_STATUS", {}, 5000);
   }
 
+  function getDaemonStatus() {
+    return send("DAEMON_STATUS", {}, 4000)
+      .then((res) => {
+        if (res) notifyDaemonStatus(res);
+        return res;
+      })
+      .catch(() => lastDaemonSnapshot);
+  }
+
+  function probeDaemon() {
+    return send("DAEMON_PROBE", {}, 6000)
+      .then((res) => {
+        if (res) notifyDaemonStatus(res);
+        return res;
+      })
+      .catch(() => lastDaemonSnapshot);
+  }
+
+  function updateDaemonConfig(cfg = {}) {
+    return send("DAEMON_CONFIG", cfg, 4000)
+      .then((res) => {
+        if (res) notifyDaemonStatus(res);
+        return res;
+      })
+      .catch(() => null);
+  }
+
+  function onDaemonStatus(fn) {
+    if (typeof fn === "function") daemonStatusListeners.add(fn);
+    return () => daemonStatusListeners.delete(fn);
+  }
+
   if (isContextValid()) {
     ensurePort(false);
   }
@@ -238,6 +308,10 @@ const IchessEngineHub = (() => {
     send,
     onReconnect,
     getStatus,
+    getDaemonStatus,
+    probeDaemon,
+    updateDaemonConfig,
+    onDaemonStatus,
     isContextValid,
     nextKomodoRequestId,
     getLatestKomodoRequestId,

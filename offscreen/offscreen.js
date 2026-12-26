@@ -35,6 +35,50 @@
         stats: () => ({ size: 0, maxEntries: 0, hits: 0, misses: 0, hitRate: 0 }),
       };
 
+  // ─── Optional Native Rust Engine Daemon Client ───────────────────────────
+  const DaemonClientCtor = globalThis.IchessDaemonClient;
+  const defaultDaemonCfg = globalThis.DEFAULT_DAEMON_CONFIG || {
+    engineBackend: "auto",
+    daemonUrl: "ws://127.0.0.1:27182",
+    daemonThreads: 0,
+    daemonHashMb: 256,
+  };
+  let activeBackend = "wasm"; // "daemon" | "wasm"
+  const daemonClient = DaemonClientCtor
+    ? new DaemonClientCtor({ config: defaultDaemonCfg, autoReconnect: true })
+    : null;
+
+  if (daemonClient) {
+    daemonClient.onStatusChange((snap) => {
+      if (!snap.connected && activeBackend === "daemon") {
+        activeBackend = "wasm";
+      }
+      postToBg({ type: "DAEMON_STATUS_PUSH", daemon: snap, activeBackend });
+    });
+  }
+
+  // Hydrate optional daemon config from storage if available.
+  try {
+    if (
+      typeof chrome !== "undefined" &&
+      chrome.storage &&
+      chrome.storage.local &&
+      daemonClient
+    ) {
+      chrome.storage.local.get(["chessConfig"], (res) => {
+        const cfg = res && res.chessConfig;
+        if (cfg) {
+          daemonClient.updateConfig({
+            engineBackend: cfg.engineBackend,
+            daemonUrl: cfg.daemonUrl,
+            daemonThreads: cfg.daemonThreads,
+            daemonHashMb: cfg.daemonHashMb,
+          });
+        }
+      });
+    }
+  } catch (_) {}
+
   // Monotonic server-side request IDs for strict cancellation.
   let komodoRequestSeq = 0;
   let torchRequestSeq = 0;
@@ -562,6 +606,67 @@
     const mySeq = ++komodoRequestSeq;
     stopKomodoSearch();
 
+    // Try optional native Rust daemon first (auto / daemon modes) with silent
+    // automatic fallback to offscreen WASM if offline or disconnected mid-game.
+    if (daemonClient && daemonClient.shouldTryDaemon()) {
+      const daemonCacheKey = buildKey({
+        engine: "daemon",
+        fen,
+        depth,
+        multiPV: multipv,
+        personality,
+        elo,
+      });
+      const cachedDaemon = positionCache.get(daemonCacheKey);
+      if (cachedDaemon) {
+        daemonClient.stop();
+        activeBackend = "daemon";
+        return {
+          moves: cachedDaemon.map((m) => ({ ...m, side })),
+          cacheHit: true,
+          backend: "daemon",
+          requestId: requestId ?? clientReqId,
+        };
+      }
+
+      try {
+        const dRes = await daemonClient.analyze({
+          fen,
+          depth,
+          multipv,
+          elo,
+          personality,
+          side,
+        });
+        if (mySeq !== komodoRequestSeq || !dRes || dRes.superseded || dRes.cancelled) {
+          return { superseded: true, cancelled: true, moves: [], requestId };
+        }
+        const moves = Array.isArray(dRes.moves)
+          ? dRes.moves.map((m) => ({ ...m, side }))
+          : [];
+        if (moves.length > 0) {
+          positionCache.set(daemonCacheKey, moves);
+        }
+        activeBackend = "daemon";
+        return {
+          moves,
+          cacheHit: Boolean(dRes.cacheHit),
+          backend: "daemon",
+          engineName: dRes.engineName,
+          depth: dRes.depth,
+          requestId: requestId ?? clientReqId,
+        };
+      } catch (err) {
+        if (mySeq !== komodoRequestSeq) {
+          return { superseded: true, cancelled: true, moves: [], requestId };
+        }
+        // Silent, seamless fallback to offscreen Komodo WASM.
+        activeBackend = "wasm";
+      }
+    } else {
+      activeBackend = "wasm";
+    }
+
     await ensureKomodo({ elo, depth, multipv, personality });
     if (mySeq !== komodoRequestSeq) {
       return { superseded: true, cancelled: true, moves: [], requestId };
@@ -921,6 +1026,8 @@
   // ─── Status & Router ─────────────────────────────────────────────────────
   function getEngineStatus() {
     return {
+      activeBackend,
+      daemon: daemonClient ? daemonClient.getStatus() : null,
       komodo: komodoState.status,
       torch: torchState.status,
       komodoLoaded: Boolean(komodoState.worker),
@@ -980,11 +1087,64 @@
       return;
     }
 
+    if (type === "DAEMON_CONFIG") {
+      const status = daemonClient ? daemonClient.updateConfig(payload || {}) : null;
+      if (status && !status.connected && activeBackend === "daemon") {
+        activeBackend = "wasm";
+      }
+      reply(clientId, reqId, true, { daemon: status, activeBackend });
+      return;
+    }
+
+    if (type === "DAEMON_STATUS") {
+      reply(clientId, reqId, true, {
+        daemon: daemonClient ? daemonClient.getStatus() : null,
+        activeBackend,
+      });
+      return;
+    }
+
+    if (type === "DAEMON_PROBE") {
+      if (!daemonClient) {
+        reply(clientId, reqId, true, { daemon: null, activeBackend: "wasm" });
+        return;
+      }
+      const status = await daemonClient.probe();
+      if (status && status.connected) activeBackend = "daemon";
+      else activeBackend = "wasm";
+      reply(clientId, reqId, true, { daemon: status, activeBackend });
+      return;
+    }
+
+    if (type === "BATCH_ANALYZE") {
+      if (!daemonClient || !daemonClient.shouldTryDaemon()) {
+        reply(clientId, reqId, false, null, new Error("Native daemon disabled or invalid URL"));
+        return;
+      }
+      try {
+        const res = await daemonClient.batchAnalyze(
+          (payload && payload.positions) || [],
+          payload && payload.options ? payload.options : {},
+        );
+        reply(clientId, reqId, true, res);
+      } catch (err) {
+        reply(clientId, reqId, false, null, err);
+      }
+      return;
+    }
+
+    if (type === "BATCH_CANCEL") {
+      const cancelled = daemonClient ? daemonClient.cancelBatch() : false;
+      reply(clientId, reqId, true, { cancelled });
+      return;
+    }
+
     if (type === "CANCEL_REQUEST") {
       const target = (payload && payload.engine) || "all";
       if (target === "komodo" || target === "all") {
         komodoRequestSeq += 1;
         stopKomodoSearch();
+        if (daemonClient) daemonClient.stop();
       }
       if (target === "torch" || target === "all") {
         torchRequestSeq += 1;
@@ -1053,6 +1213,7 @@
     if (type === "KOMODO_STOP") {
       komodoRequestSeq += 1;
       stopKomodoSearch();
+      if (daemonClient) daemonClient.stop();
       reply(clientId, reqId, true, { stopped: true });
       return;
     }

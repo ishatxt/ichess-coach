@@ -268,6 +268,41 @@
         : null;
 
     let pool = null;
+    let activeMode = "idle"; // "idle" | "daemon" | "wasm"
+    const daemonClient =
+      typeof window.IchessDaemonClient === "function"
+        ? new window.IchessDaemonClient({
+            config: window.DEFAULT_DAEMON_CONFIG || {
+              engineBackend: "auto",
+              daemonUrl: "ws://127.0.0.1:27182",
+              daemonThreads: 0,
+              daemonHashMb: 256,
+            },
+            autoReconnect: false,
+            connectTimeoutMs: 700,
+          })
+        : null;
+
+    if (
+      daemonClient &&
+      typeof chrome !== "undefined" &&
+      chrome.storage &&
+      chrome.storage.local
+    ) {
+      try {
+        chrome.storage.local.get(["chessConfig"], (res) => {
+          const cfg = res && res.chessConfig;
+          if (cfg) {
+            daemonClient.updateConfig({
+              engineBackend: cfg.engineBackend,
+              daemonUrl: cfg.daemonUrl,
+              daemonThreads: cfg.daemonThreads,
+              daemonHashMb: cfg.daemonHashMb,
+            });
+          }
+        });
+      } catch (_) {}
+    }
 
     const dock = document.createElement("div");
     dock.id = "ichess-pool-dock";
@@ -371,11 +406,14 @@
     };
 
     cancelBtn.onclick = () => {
-      if (pool) {
+      if (activeMode === "daemon" && daemonClient) {
+        daemonClient.cancelBatch();
+      } else if (pool) {
         pool.cancel();
       }
       cancelBtn.disabled = true;
       runBtn.disabled = false;
+      activeMode = "idle";
       status.textContent = "Analysis cancelled";
     };
 
@@ -394,14 +432,62 @@
         status.textContent = "Paste a valid PGN or FEN list first.";
         return;
       }
+
+      const depth = Number(depthSel.value) || 10;
+      runBtn.disabled = true;
+      cancelBtn.disabled = false;
+      progressFill.style.width = "0%";
+
+      // Prefer optional native Rust daemon batch analysis if running.
+      if (daemonClient && daemonClient.shouldTryDaemon()) {
+        try {
+          status.textContent = `Checking native daemon for ${positions.length} plies...`;
+          activeMode = "daemon";
+          const outcome = await daemonClient.batchAnalyze(positions, {
+            depth,
+            skipBook: true,
+            onProgress(p) {
+              progressFill.style.width = `${p.percent}%`;
+              const extras = [];
+              if (p.cacheHits > 0) extras.push(`${p.cacheHits} cached`);
+              if (p.skipped > 0) extras.push(`${p.skipped} skipped`);
+              const etaPart = p.completed < p.total ? ` · ETA ${formatEta(p.etaMs)}` : "";
+              status.textContent = `Native · ${p.completed} / ${p.total} plies${etaPart}${extras.length ? ` (${extras.join(", ")})` : ""}`;
+            },
+          });
+          activeMode = "idle";
+          runBtn.disabled = false;
+          cancelBtn.disabled = true;
+          const label = outcome.engineName || "Native Engine";
+          workerBadge.textContent = label;
+          if (outcome.cancelled) {
+            status.textContent = `Cancelled (${label}) at ${outcome.stats.completed} / ${outcome.stats.total} plies`;
+          } else {
+            const s = outcome.stats;
+            progressFill.style.width = "100%";
+            status.textContent = `Done (${label}) · ${s.completed} / ${s.total} plies in ${(s.elapsedMs / 1000).toFixed(1)}s (${s.cacheHits} cached, ${s.skipped} skipped)`;
+          }
+          window.dispatchEvent(new CustomEvent("ichess:pool-complete", { detail: outcome }));
+          return;
+        } catch (_) {
+          // Silent seamless fallback to WASM parallel worker pool.
+          activeMode = "idle";
+          workerBadge.textContent = `${poolSize} workers`;
+        }
+      }
+
       if (typeof window.IchessWorkerPool !== "function") {
+        runBtn.disabled = false;
+        cancelBtn.disabled = true;
         status.textContent = "Worker pool module unavailable.";
         return;
       }
 
       const hasWasm = await checkEngineBinary();
       if (!hasWasm) {
-        status.textContent = `Parsed ${positions.length} plies · pgn/engine/torch.wasm is missing in this repo snapshot.`;
+        runBtn.disabled = false;
+        cancelBtn.disabled = true;
+        status.textContent = `Parsed ${positions.length} plies · native daemon offline & pgn/engine/torch.wasm is missing.`;
         return;
       }
 
@@ -409,18 +495,16 @@
         pool = new window.IchessWorkerPool({
           workerUrl: "./engine/torch.js",
           poolSize,
-          depth: Number(depthSel.value) || 10,
+          depth,
           cache: sharedCache,
         });
       }
 
-      runBtn.disabled = true;
-      cancelBtn.disabled = false;
-      progressFill.style.width = "0%";
+      activeMode = "wasm";
       status.textContent = `Analyzed 0 / ${positions.length} plies · starting ${poolSize} workers...`;
 
       const outcome = await pool.analyzePositions(positions, {
-        depth: Number(depthSel.value) || 10,
+        depth,
         onProgress(p) {
           progressFill.style.width = `${p.percent}%`;
           const extras = [];
@@ -431,6 +515,7 @@
         },
       });
 
+      activeMode = "idle";
       runBtn.disabled = false;
       cancelBtn.disabled = true;
       if (outcome.cancelled) {
@@ -447,6 +532,7 @@
       parsePgnToPositions,
       getCache: () => sharedCache,
       getPool: () => pool,
+      getDaemonClient: () => daemonClient,
       open: () => {
         panel.hidden = false;
         fab.hidden = true;

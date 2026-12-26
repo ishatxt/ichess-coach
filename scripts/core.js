@@ -862,6 +862,10 @@ let config = {
   key: "=",
   key2: "-",
   menuTheme: "dark",
+  engineBackend: "auto",
+  daemonUrl: "ws://127.0.0.1:27182",
+  daemonThreads: 0,
+  daemonHashMb: 256,
 };
 
 // ─── Subtitle Overlay ────────────────────────────────────────────────────────
@@ -889,6 +893,15 @@ function hideSubtitle() {
 chrome.storage.local.get(["chessConfig"], (result) => {
   if (result.chessConfig) {
     config = { ...config, ...result.chessConfig };
+  }
+
+  if (typeof IchessEngineHub !== "undefined" && typeof IchessEngineHub.updateDaemonConfig === "function") {
+    IchessEngineHub.updateDaemonConfig({
+      engineBackend: config.engineBackend,
+      daemonUrl: config.daemonUrl,
+      daemonThreads: config.daemonThreads,
+      daemonHashMb: config.daemonHashMb,
+    });
   }
 
   if (typeof syncCoachInstance === "function") {

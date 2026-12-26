@@ -1,0 +1,33 @@
+[package]
+name = "ichess-daemon"
+version = "0.1.0"
+edition = "2021"
+description = "Optional loopback-only native UCI engine daemon for iChess Coach (Stockfish / Komodo)"
+license = "MIT"
+readme = "README.md"
+
+[[bin]]
+name = "ichess-daemon"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+futures-util = "0.3"
+lru = "0.12"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+shakmaty = "0.27"
+tokio = { version = "1.43", features = [
+  "io-util",
+  "macros",
+  "net",
+  "process",
+  "rt-multi-thread",
+  "signal",
+  "sync",
+  "time",
+] }
+tokio-tungstenite = "0.24"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

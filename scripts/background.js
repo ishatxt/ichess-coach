@@ -147,6 +147,16 @@ chrome.runtime.onConnect.addListener((port) => {
         flushPendingToOffscreen();
         return;
       }
+      if (message.type === "DAEMON_STATUS_PUSH") {
+        for (const [id, client] of clientPorts.entries()) {
+          try {
+            client.postMessage(message);
+          } catch (_) {
+            clientPorts.delete(id);
+          }
+        }
+        return;
+      }
       if (message.type === "ENGINE_RESPONSE" && message.clientId) {
         const client = clientPorts.get(message.clientId);
         if (!client) return;

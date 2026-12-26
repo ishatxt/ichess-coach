@@ -435,6 +435,23 @@ const start = () => {
       engine.updateConfig(config.lines, config.depth, config.style, config.elo);
     }
 
+    if (
+      typeof IchessEngineHub !== "undefined" &&
+      typeof IchessEngineHub.updateDaemonConfig === "function" &&
+      (!oldConfig ||
+        oldConfig.engineBackend !== newConfig.engineBackend ||
+        oldConfig.daemonUrl !== newConfig.daemonUrl ||
+        oldConfig.daemonThreads !== newConfig.daemonThreads ||
+        oldConfig.daemonHashMb !== newConfig.daemonHashMb)
+    ) {
+      IchessEngineHub.updateDaemonConfig({
+        engineBackend: config.engineBackend,
+        daemonUrl: config.daemonUrl,
+        daemonThreads: config.daemonThreads,
+        daemonHashMb: config.daemonHashMb,
+      });
+    }
+
     ensureEvalBar();
     syncAccuracyWidget();
     clearHighlightSquares();
