@@ -12,7 +12,7 @@
       rel="stylesheet"
     />
     <script>
-      // Default to the iChess menu's dark theme on first visit.
+      // Default to the refined dark charcoal theme on first visit.
       try {
         if (localStorage.getItem("chessh_dark_mode") === null) {
           localStorage.setItem("chessh_dark_mode", "1");
@@ -22,6 +22,10 @@
     <script type="module" crossorigin src="./assets/index-0260mLhU.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C4MdH8OI.css">
     <link rel="stylesheet" href="./ichess-theme.css">
+    <script defer src="../offscreen/lru-cache.js"></script>
+    <script defer src="../engine/chess_min.js"></script>
+    <script defer src="./worker-pool.js"></script>
+    <script defer src="./pool-ui.js"></script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>iChess Coach — Extension Preview</title>
+    <meta
+      name="description"
+      content="Local preview hub for the iChess Coach Chrome Extension (Manifest V3)."
+    />
+    <style>
+      :root {
+        --bg: #111317;
+        --surface: #181b21;
+        --surface-hover: #1f232b;
+        --border: #2a2f3a;
+        --text: #eceef2;
+        --muted: #9aa3b2;
+        --accent: #c9a25e;
+        --accent-soft: rgba(201, 162, 94, 0.14);
+        --ok: #46a76c;
+        --warn: #d4a045;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 20px;
+      }
+
+      main {
+        width: 100%;
+        max-width: 780px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 28px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .brand img {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        object-fit: cover;
+      }
+
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .version {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border: 1px solid rgba(201, 162, 94, 0.35);
+        padding: 5px 10px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 18px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        color: inherit;
+        text-decoration: none;
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+      }
+
+      a.card:hover {
+        background: var(--surface-hover);
+        border-color: var(--accent);
+        transform: translateY(-1px);
+      }
+
+      .card-title {
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .card-desc {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .card-action {
+        margin-top: auto;
+        padding-top: 10px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+      }
+
+      section.panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px 20px;
+      }
+
+      .panel-title {
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+
+      .status-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 8px 18px;
+        list-style: none;
+      }
+
+      .status-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 13px;
+        padding: 6px 0;
+        border-bottom: 1px solid rgba(42, 47, 58, 0.55);
+      }
+
+      .status-item:last-child {
+        border-bottom: none;
+      }
+
+      .badge {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .badge.ok {
+        color: var(--ok);
+      }
+
+      .badge.missing {
+        color: var(--warn);
+      }
+
+      .note {
+        margin-top: 14px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <img src="/icons/3.png" alt="iChess Coach" />
+          <div>
+            <h1>iChess Coach</h1>
+            <p class="subtitle">Manifest V3 Chrome Extension — Preview Hub</p>
+          </div>
+        </div>
+        <div class="version" id="version-badge">MV3 · v4</div>
+      </header>
+
+      <div class="grid">
+        <a class="card" href="/pgn/index.html">
+          <span class="card-title">PGN Analysis</span>
+          <span class="card-desc">Open the standalone PGN replay and analysis interface.</span>
+          <span class="card-action">Open /pgn/index.html &rarr;</span>
+        </a>
+
+        <a class="card" href="/overlay/index.html">
+          <span class="card-title">Stream Overlay</span>
+          <span class="card-desc">Preview the dedicated broadcast board overlay page.</span>
+          <span class="card-action">Open /overlay/index.html &rarr;</span>
+        </a>
+
+        <a class="card" href="/manifest.json">
+          <span class="card-title">Manifest V3</span>
+          <span class="card-desc">Inspect permissions, CSP, content scripts, and resources.</span>
+          <span class="card-action">View /manifest.json &rarr;</span>
+        </a>
+      </div>
+
+      <section class="panel">
+        <h2 class="panel-title">Extension Component Status</h2>
+        <ul class="status-list" id="status-list">
+          <li class="status-item"><span>Loading status…</span></li>
+        </ul>
+        <p class="note">
+          This local server exists only to preview extension pages here. To run live coaching on
+          Chess.com, Lichess, or World Chess, load this folder unpacked in
+          <code>chrome://extensions</code>.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      const LABELS = {
+        offscreenHtml: "Offscreen Host HTML",
+        offscreenJs: "Offscreen Engine Hub",
+        lruCache: "LRU Position Cache",
+        uiShell: "Shadow DOM UI Shell",
+        workerPool: "PGN Parallel Worker Pool",
+        komodoJs: "Komodo JS Loader",
+        komodoWasm: "Komodo WASM Binary",
+        torchJs: "Torch JS Loader",
+        torchWasm: "Torch WASM Binary",
+        pgnPage: "PGN Analysis Page",
+        overlayPage: "Stream Overlay Page",
+      };
+
+      fetch("/api/status")
+        .then((res) => res.json())
+        .then((data) => {
+          const badge = document.getElementById("version-badge");
+          if (badge && data.version) {
+            badge.textContent = "MV" + data.manifestVersion + " · v" + data.version;
+          }
+          const list = document.getElementById("status-list");
+          if (!list || !data.checks) return;
+          list.innerHTML = "";
+          Object.entries(data.checks).forEach(([key, present]) => {
+            const li = document.createElement("li");
+            li.className = "status-item";
+            const name = document.createElement("span");
+            name.textContent = LABELS[key] || key;
+            const status = document.createElement("span");
+            status.className = "badge " + (present ? "ok" : "missing");
+            status.textContent = present ? "READY" : "BINARY MISSING";
+            li.appendChild(name);
+            li.appendChild(status);
+            list.appendChild(li);
+          });
+        })
+        .catch(() => {
+          const list = document.getElementById("status-list");
+          if (list) list.innerHTML = '<li class="status-item"><span>Unable to read status</span></li>';
+        });
+    </script>
+  </body>
+</html>

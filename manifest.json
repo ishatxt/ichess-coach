@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "iChess",
-  "version": "3",
+  "version": "4",
   "key": "17f06cae4d6be44be69130c560ae714f",
   "description": "Chess - live Coach",
   "icons": {
@@ -21,7 +21,6 @@
   },
   "permissions": [
     "activeTab",
-    "debugger",
     "windows",
     "offscreen",
     "tabs",
@@ -35,9 +34,7 @@
     "https://www.chess.com/*",
     "https://chess.com/*",
     "https://*.chess.com/*",
-    "https://api.timezonedb.com/*",
     "https://raw.githubusercontent.com/ishatxt/ichess-coach/*",
-    "https://api.github.com/*",
     "https://lichess.org/*",
     "https://worldchess.com/*",
     "https://fonts.googleapis.com/*",
@@ -51,10 +48,10 @@
         "*://*.worldchess.com/*"
       ],
       "js": [
-        "scripts/main.js",
-        "engine/chess_min.js"
+        "scripts/sub-main.js"
       ],
-      "run_at": "document_idle"
+      "world": "MAIN",
+      "run_at": "document_start"
     },
     {
       "matches": [
@@ -63,6 +60,8 @@
         "*://*.worldchess.com/*"
       ],
       "js": [
+        "engine/chess_min.js",
+        "scripts/ui-shell.js",
         "scripts/core.js",
         "scripts/core-engine.js",
         "scripts/core-main.js"
@@ -73,7 +72,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "coach-assets/*",
         "scripts/coach-assets/**",
         "chess-p/*",
         "engine/chess_min.js",
@@ -81,16 +79,18 @@
         "engine/komodo.wasm",
         "engine/torch.js",
         "engine/torch.wasm",
+        "offscreen/lru-cache.js",
         "overlay/index.html",
         "pgn/index.html",
         "pgn/ichess-theme.css",
+        "pgn/worker-pool.js",
+        "pgn/pool-ui.js",
         "pgn/assets/*",
         "pgn/engine/*",
         "pgn/sound/*",
         "pgn/favicon.svg",
         "pgn/icons.svg",
-        "pgn/16.png",
-        "scripts/sub-main.js"
+        "pgn/16.png"
       ],
       "matches": [
         "*://*.chess.com/*",

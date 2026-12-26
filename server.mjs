@@ -1,0 +1,105 @@
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = "0.0.0.0";
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".bzp": "application/octet-stream",
+  ".woff2": "font/woff2",
+};
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(JSON.stringify(data));
+}
+
+const server = http.createServer((req, res) => {
+  const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const pathname = decodeURIComponent(reqUrl.pathname);
+
+  if (pathname === "/api/health") {
+    return sendJson(res, 200, { ok: true, name: "ichess-coach" });
+  }
+
+  if (pathname === "/api/status") {
+    try {
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(__dirname, "manifest.json"), "utf8"),
+      );
+      const checks = {
+        offscreenHtml: fs.existsSync(path.join(__dirname, "offscreen/offscreen.html")),
+        offscreenJs: fs.existsSync(path.join(__dirname, "offscreen/offscreen.js")),
+        lruCache: fs.existsSync(path.join(__dirname, "offscreen/lru-cache.js")),
+        uiShell: fs.existsSync(path.join(__dirname, "scripts/ui-shell.js")),
+        workerPool: fs.existsSync(path.join(__dirname, "pgn/worker-pool.js")),
+        komodoJs: fs.existsSync(path.join(__dirname, "engine/komodo.js")),
+        komodoWasm: fs.existsSync(path.join(__dirname, "engine/komodo.wasm")),
+        torchJs: fs.existsSync(path.join(__dirname, "engine/torch.js")),
+        torchWasm: fs.existsSync(path.join(__dirname, "engine/torch.wasm")),
+        pgnPage: fs.existsSync(path.join(__dirname, "pgn/index.html")),
+        overlayPage: fs.existsSync(path.join(__dirname, "overlay/index.html")),
+      };
+      return sendJson(res, 200, {
+        name: manifest.name,
+        version: manifest.version,
+        manifestVersion: manifest.manifest_version,
+        checks,
+      });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: err.message });
+    }
+  }
+
+  let safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, "");
+  if (safePath === "/" || safePath === "") {
+    safePath = "/index.html";
+  }
+
+  let filePath = path.join(__dirname, safePath);
+
+  if (!filePath.startsWith(__dirname + path.sep) && filePath !== __dirname) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Forbidden");
+  }
+
+  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(filePath, "index.html");
+  }
+
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Not found");
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = MIME_TYPES[ext] || "application/octet-stream";
+
+  res.writeHead(200, {
+    "Content-Type": contentType,
+    "Cache-Control": "no-store",
+  });
+  fs.createReadStream(filePath).pipe(res);
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`iChess preview server running at http://localhost:${PORT}`);
+});

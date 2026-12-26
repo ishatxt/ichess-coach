@@ -1,7 +1,10 @@
 // ─── iChess Coach v4 – Persistent Offscreen Engine Hub ──────────────────────
-// Hosts both Komodo (~16 MB) and Torch (~26 MB) Web Workers inside a single
-// persistent MV3 offscreen document so WASM stays warm across tabs and reloads.
-// Workers are strictly lazy-loaded on first real demand.
+// Hosts Komodo (~16 MB) and Torch (~26 MB) Web Workers inside a single
+// persistent MV3 offscreen document with:
+//   - Strict lazy-loading (no WASM worker spawned until needed)
+//   - Instant search cancellation with monotonic requestId filtering
+//   - Shared in-memory LRU FEN cache (2,000 entries)
+//   - Direct coach audio fetch, playback & Cache API caching (ichess-audio-v1)
 
 (() => {
   "use strict";
@@ -11,10 +14,32 @@
 
   const LOG_PREFIX = "[iChess Offscreen]";
   const PORT_NAME = "ichess-offscreen";
+  const AUDIO_CACHE_NAME = "ichess-audio-v1";
   const RECONNECT_BASE_MS = 150;
   const RECONNECT_MAX_MS = 3000;
   const ENGINE_READY_TIMEOUT_MS = 20000;
   const REQUEST_TIMEOUT_MS = 45000;
+  const MAX_CACHE_ENTRIES = 2000;
+
+  // ─── LRU Position Cache ──────────────────────────────────────────────────
+  const LRUCacheCtor = globalThis.IchessLRUCache;
+  const buildKey =
+    globalThis.buildEngineCacheKey ||
+    ((opts = {}) => `${opts.engine || "komodo"}|${opts.fen || ""}|d${opts.depth || 10}|mpv${opts.multiPV || 1}`);
+  const positionCache = LRUCacheCtor
+    ? new LRUCacheCtor(MAX_CACHE_ENTRIES)
+    : {
+        get: () => undefined,
+        set: () => {},
+        clear: () => {},
+        stats: () => ({ size: 0, maxEntries: 0, hits: 0, misses: 0, hitRate: 0 }),
+      };
+
+  // Monotonic server-side request IDs for strict cancellation.
+  let komodoRequestSeq = 0;
+  let torchRequestSeq = 0;
+  let latestKomodoSeqByClient = new Map();
+  let latestTorchSeqByClient = new Map();
 
   // ─── Port management (auto-reconnect when MV3 service worker restarts) ───
   let bgPort = null;
@@ -77,7 +102,6 @@
     }
   }
 
-  // Wake/reconnect trigger from background.js if SW restarted.
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!message || message.target !== "offscreen") return;
     if (message.type === "OFFSCREEN_RECONNECT") {
@@ -94,6 +118,99 @@
       return true;
     }
   });
+
+  // ─── Direct Offscreen Audio + Cache API (no base64 proxying) ─────────────
+  let activeAudioEl = null;
+  let activeAudioObjectUrl = null;
+  let audioPlaySeq = 0;
+
+  function revokeActiveObjectUrl() {
+    if (activeAudioObjectUrl) {
+      try {
+        if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+          URL.revokeObjectURL(activeAudioObjectUrl);
+        }
+      } catch (_) {}
+      activeAudioObjectUrl = null;
+    }
+  }
+
+  function stopAudio() {
+    audioPlaySeq += 1;
+    if (activeAudioEl) {
+      try {
+        activeAudioEl.pause();
+        activeAudioEl.currentTime = 0;
+        activeAudioEl.removeAttribute("src");
+        activeAudioEl.load();
+      } catch (_) {}
+    }
+    revokeActiveObjectUrl();
+    return { stopped: true };
+  }
+
+  async function fetchAudioBlobCached(url) {
+    if (!url || typeof url !== "string") {
+      throw new Error("Missing audio URL");
+    }
+    let cacheHit = false;
+    let cache = null;
+
+    if (typeof caches !== "undefined" && typeof caches.open === "function") {
+      try {
+        cache = await caches.open(AUDIO_CACHE_NAME);
+        const cached = await cache.match(url);
+        if (cached && cached.ok) {
+          cacheHit = true;
+          return { blob: await cached.blob(), cacheHit };
+        }
+      } catch (err) {
+        console.warn(LOG_PREFIX, "Audio cache lookup failed:", err && err.message);
+      }
+    }
+
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Audio fetch HTTP ${res.status}`);
+    }
+    if (cache) {
+      try {
+        await cache.put(url, res.clone());
+      } catch (_) {}
+    }
+    return { blob: await res.blob(), cacheHit };
+  }
+
+  async function playAudioUrl(url) {
+    stopAudio();
+    const mySeq = audioPlaySeq;
+    const { blob, cacheHit } = await fetchAudioBlobCached(url);
+    // Discard if another clip or stopAudio() superseded this fetch.
+    if (mySeq !== audioPlaySeq) {
+      return { played: false, cancelled: true, cacheHit };
+    }
+
+    if (typeof Audio === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) {
+      return { played: true, cacheHit, headless: true };
+    }
+
+    if (!activeAudioEl) {
+      activeAudioEl = new Audio();
+      activeAudioEl.addEventListener("ended", revokeActiveObjectUrl);
+      activeAudioEl.addEventListener("error", revokeActiveObjectUrl);
+    }
+
+    const objUrl = URL.createObjectURL(blob);
+    activeAudioObjectUrl = objUrl;
+    activeAudioEl.src = objUrl;
+    try {
+      await activeAudioEl.play();
+      return { played: true, cacheHit };
+    } catch (err) {
+      revokeActiveObjectUrl();
+      throw err;
+    }
+  }
 
   // ─── Shared coach asset cache (avoids re-fetching .json/.bzp across tabs) ──
   const coachAssetCache = new Map();
@@ -125,7 +242,7 @@
     return promise;
   }
 
-  // ─── Komodo Manager (strictly lazy-loaded) ───────────────────────────────
+  // ─── Komodo Manager (strictly lazy-loaded + instant cancellation) ─────────
   const komodoState = {
     worker: null,
     status: "idle", // "idle" | "loading" | "ready" | "error"
@@ -139,6 +256,7 @@
     },
     activeJob: null,
     pendingTimers: new Set(),
+    awaitingStopBestmove: 0,
   };
 
   function resolveKomodoLines(infoLines, lastDepth, multipv, fen, side) {
@@ -205,6 +323,22 @@
     }
   }
 
+  function stopKomodoSearch() {
+    if (komodoState.worker && komodoState.activeJob) {
+      komodoState.awaitingStopBestmove += 1;
+      try {
+        komodoState.worker.postMessage("stop");
+      } catch (_) {}
+    }
+    if (komodoState.activeJob) {
+      clearKomodoJob(komodoState.activeJob, "resolve", {
+        superseded: true,
+        cancelled: true,
+        moves: [],
+      });
+    }
+  }
+
   function handleKomodoWorkerMessage(event) {
     const line = event.data;
     if (typeof line !== "string") return;
@@ -221,6 +355,12 @@
     const job = komodoState.activeJob;
     if (!job || job.settled) return;
 
+    // Discard stale output from superseded requestId.
+    if (job.seq !== komodoRequestSeq) {
+      clearKomodoJob(job, "resolve", { superseded: true, cancelled: true, moves: [] });
+      return;
+    }
+
     if (line.startsWith("info ")) {
       job.infoLines.push(line);
       const parts = line.split(/\s+/);
@@ -235,10 +375,13 @@
     }
 
     if (line.startsWith("bestmove")) {
+      if (komodoState.awaitingStopBestmove > 0) {
+        komodoState.awaitingStopBestmove -= 1;
+        return;
+      }
       const parts = line.trim().split(/\s+/);
       const bestMove = parts[1] || "";
 
-      // Book/instant move when engine emits no search info lines.
       let results = resolveKomodoLines(
         job.infoLines,
         job.lastDepth,
@@ -260,7 +403,15 @@
         ];
       }
 
-      clearKomodoJob(job, "resolve", results);
+      if (results.length > 0 && job.cacheKey) {
+        positionCache.set(job.cacheKey, results);
+      }
+
+      clearKomodoJob(job, "resolve", {
+        moves: results,
+        cacheHit: false,
+        requestId: job.clientReqId,
+      });
     }
   }
 
@@ -312,9 +463,8 @@
     komodoState.worker = worker;
 
     komodoState.readyPromise = new Promise((resolve, reject) => {
-      let timer = setTimeout(() => {
+      const timer = setTimeout(() => {
         if (komodoState.status === "loading") {
-          // Some WASM builds don't always emit uciok before accepting commands; proceed cautiously.
           komodoState.status = "ready";
           komodoState._resolveReady = null;
           komodoState._rejectReady = null;
@@ -359,6 +509,7 @@
     }
     komodoState.readyPromise = null;
     komodoState.lastConfigKey = "";
+    komodoState.awaitingStopBestmove = 0;
     komodoState._resolveReady = null;
     komodoState._rejectReady = null;
     if (komodoState.status !== "error") {
@@ -366,31 +517,67 @@
     }
   }
 
-  async function runKomodoEval(payload) {
-    const { fen, side = "white", config: cfg = {} } = payload || {};
+  async function runKomodoEval(payload, clientId, clientReqId) {
+    const { fen, side = "white", config: cfg = {}, requestId } = payload || {};
     if (!fen || typeof fen !== "string") {
       throw new Error("Missing FEN for Komodo evaluation");
     }
 
-    await ensureKomodo(cfg);
+    const depth = Number(cfg.depth ?? komodoState.currentConfig.depth) || 10;
+    const multipv = Number(cfg.multipv ?? cfg.lines ?? komodoState.currentConfig.multipv) || 5;
+    const personality = cfg.personality ?? cfg.style ?? komodoState.currentConfig.personality;
+    const elo = Number(cfg.elo ?? komodoState.currentConfig.elo) || 3500;
+
+    // Track per-client monotonic requestId for discarding stale rapid-move replies.
+    if (clientId && requestId !== undefined) {
+      const prev = latestKomodoSeqByClient.get(clientId) || 0;
+      if (requestId < prev) {
+        return { superseded: true, cancelled: true, moves: [], requestId };
+      }
+      latestKomodoSeqByClient.set(clientId, requestId);
+    }
+
+    const cacheKey = buildKey({
+      engine: "komodo",
+      fen,
+      depth,
+      multiPV: multipv,
+      personality,
+      elo,
+    });
+
+    // Instant cache hit (<1ms) — cancel any older running search and return immediately.
+    const cached = positionCache.get(cacheKey);
+    if (cached) {
+      komodoRequestSeq += 1;
+      stopKomodoSearch();
+      return {
+        moves: cached.map((m) => ({ ...m, side })),
+        cacheHit: true,
+        requestId: requestId ?? clientReqId,
+      };
+    }
+
+    // Increment monotonic sequence and immediately stop any running search.
+    const mySeq = ++komodoRequestSeq;
+    stopKomodoSearch();
+
+    await ensureKomodo({ elo, depth, multipv, personality });
+    if (mySeq !== komodoRequestSeq) {
+      return { superseded: true, cancelled: true, moves: [], requestId };
+    }
     if (!komodoState.worker) {
       throw new Error("Komodo worker unavailable");
     }
 
-    applyKomodoConfig(cfg);
-    const depth = Number(cfg.depth ?? komodoState.currentConfig.depth) || 10;
-    const multipv = Number(cfg.multipv ?? cfg.lines ?? komodoState.currentConfig.multipv) || 5;
-
-    // Cancel any previous active job cleanly before starting the new search.
-    if (komodoState.activeJob) {
-      try {
-        komodoState.worker.postMessage("stop");
-      } catch (_) {}
-      clearKomodoJob(komodoState.activeJob, "resolve", { superseded: true, moves: [] });
-    }
+    applyKomodoConfig({ elo, depth, multipv, personality });
 
     return new Promise((resolve, reject) => {
       const job = {
+        seq: mySeq,
+        clientId,
+        clientReqId: requestId ?? clientReqId,
+        cacheKey,
         fen,
         side,
         depth,
@@ -415,7 +602,7 @@
     });
   }
 
-  // ─── Torch Manager (strictly lazy-loaded) ────────────────────────────────
+  // ─── Torch Manager (strictly lazy-loaded + instant cancellation) ──────────
   const torchState = {
     worker: null,
     status: "idle", // "idle" | "loading" | "ready" | "error"
@@ -439,6 +626,17 @@
     }
   }
 
+  function stopTorchSearch() {
+    if (torchState.worker) {
+      try {
+        torchState.worker.postMessage("stop");
+      } catch (_) {}
+    }
+    if (torchState.activeJob) {
+      clearTorchJob(torchState.activeJob, "resolve", { superseded: true, cancelled: true });
+    }
+  }
+
   function handleTorchWorkerMessage(event) {
     const raw = event.data;
     if (typeof raw !== "string") return;
@@ -455,6 +653,12 @@
 
     const job = torchState.activeJob;
     if (!job || job.settled) return;
+
+    // Discard stale output from older requestId.
+    if (job.seq !== torchRequestSeq) {
+      clearTorchJob(job, "resolve", { superseded: true, cancelled: true });
+      return;
+    }
 
     if (raw.includes("ABORD") || raw.includes("ABORT")) {
       clearTorchJob(job, "reject", new Error("Torch engine aborted"));
@@ -487,7 +691,7 @@
       const moveLan = last?.playedMove?.moveLan || "";
       const urlAudio = audioUrlHash && job.coachLink ? `${job.coachLink}${audioUrlHash}.mp3` : null;
 
-      clearTorchJob(job, "resolve", {
+      const result = {
         classificationName,
         fen,
         urlAudio,
@@ -500,7 +704,15 @@
         blackElo,
         talliesWhite,
         talliesBlack,
-      });
+        cacheHit: false,
+        requestId: job.clientReqId,
+      };
+
+      if (job.cacheKey) {
+        positionCache.set(job.cacheKey, result);
+      }
+
+      clearTorchJob(job, "resolve", result);
     } catch (_) {
       // Ignore non-JSON or partial engine output lines.
     }
@@ -582,8 +794,6 @@
         worker.addEventListener("message", handleTorchWorkerMessage);
         worker.addEventListener("error", handleTorchWorkerError);
         sendTorchBaseOptions(depth2);
-        // Resolve after initial setup commands; Torch accepts options/assets immediately.
-        // Still allow uciok/readyok to mark ready early.
         if (torchState.status === "loading") {
           torchState.status = "ready";
           if (torchState._resolveReady) {
@@ -630,7 +840,7 @@
     }
   }
 
-  async function runTorchAnalyze(payload) {
+  async function runTorchAnalyze(payload, clientId, clientReqId) {
     const {
       movesString,
       side = "white",
@@ -638,23 +848,53 @@
       blackElo = 3200,
       depth2 = 10,
       coachMeta,
+      requestId,
     } = payload || {};
 
     if (!movesString || typeof movesString !== "string") {
       throw new Error("Missing movesString for Torch analysis");
     }
 
+    if (clientId && requestId !== undefined) {
+      const prev = latestTorchSeqByClient.get(clientId) || 0;
+      if (requestId < prev) {
+        return { superseded: true, cancelled: true, requestId };
+      }
+      latestTorchSeqByClient.set(clientId, requestId);
+    }
+
+    const cacheKey = buildKey({
+      engine: "torch",
+      coach: (coachMeta && coachMeta.asset) || "",
+      lang: (coachMeta && coachMeta.lang) || "",
+      depth: depth2,
+      movesString: `${side}|${movesString}`,
+    });
+
+    const cached = positionCache.get(cacheKey);
+    if (cached) {
+      torchRequestSeq += 1;
+      stopTorchSearch();
+      return { ...cached, cacheHit: true, requestId: requestId ?? clientReqId };
+    }
+
+    const mySeq = ++torchRequestSeq;
+    stopTorchSearch();
+
     await ensureTorchCoach(coachMeta, depth2);
+    if (mySeq !== torchRequestSeq) {
+      return { superseded: true, cancelled: true, requestId };
+    }
     if (!torchState.worker) {
       throw new Error("Torch worker unavailable");
     }
 
-    if (torchState.activeJob) {
-      clearTorchJob(torchState.activeJob, "resolve", { superseded: true });
-    }
-
     return new Promise((resolve, reject) => {
       const job = {
+        seq: mySeq,
+        clientId,
+        clientReqId: requestId ?? clientReqId,
+        cacheKey,
         coachLink: (coachMeta && coachMeta.link) || "",
         settled: false,
         resolve,
@@ -686,6 +926,7 @@
       komodoLoaded: Boolean(komodoState.worker),
       torchLoaded: Boolean(torchState.worker),
       loadedCoachKey: torchState.loadedCoachKey || null,
+      cache: positionCache.stats(),
     };
   }
 
@@ -710,12 +951,71 @@
     }
 
     if (type === "CLIENT_DISCONNECTED") {
-      // Do not terminate shared warm WASM workers when a single tab closes.
+      latestKomodoSeqByClient.delete(clientId);
+      latestTorchSeqByClient.delete(clientId);
+      if (komodoState.activeJob && komodoState.activeJob.clientId === clientId) {
+        komodoRequestSeq += 1;
+        stopKomodoSearch();
+      }
+      if (torchState.activeJob && torchState.activeJob.clientId === clientId) {
+        torchRequestSeq += 1;
+        stopTorchSearch();
+      }
       return;
     }
 
     if (type === "ENGINE_STATUS") {
       reply(clientId, reqId, true, getEngineStatus());
+      return;
+    }
+
+    if (type === "CACHE_STATS") {
+      reply(clientId, reqId, true, positionCache.stats());
+      return;
+    }
+
+    if (type === "CACHE_CLEAR") {
+      positionCache.clear();
+      reply(clientId, reqId, true, positionCache.stats());
+      return;
+    }
+
+    if (type === "CANCEL_REQUEST") {
+      const target = (payload && payload.engine) || "all";
+      if (target === "komodo" || target === "all") {
+        komodoRequestSeq += 1;
+        stopKomodoSearch();
+      }
+      if (target === "torch" || target === "all") {
+        torchRequestSeq += 1;
+        stopTorchSearch();
+      }
+      reply(clientId, reqId, true, { cancelled: target });
+      return;
+    }
+
+    if (type === "PLAY_AUDIO") {
+      try {
+        const res = await playAudioUrl(payload && payload.url);
+        reply(clientId, reqId, true, res);
+      } catch (err) {
+        reply(clientId, reqId, false, null, err);
+      }
+      return;
+    }
+
+    if (type === "PREFETCH_AUDIO") {
+      try {
+        const res = await fetchAudioBlobCached(payload && payload.url);
+        reply(clientId, reqId, true, { cached: true, cacheHit: res.cacheHit });
+      } catch (err) {
+        reply(clientId, reqId, false, null, err);
+      }
+      return;
+    }
+
+    if (type === "STOP_AUDIO") {
+      reply(clientId, reqId, true, stopAudio());
       return;
     }
 
@@ -742,12 +1042,8 @@
 
     if (type === "KOMODO_EVAL") {
       try {
-        const result = await runKomodoEval(payload);
-        if (result && result.superseded) {
-          reply(clientId, reqId, true, { superseded: true, moves: [] });
-        } else {
-          reply(clientId, reqId, true, { moves: Array.isArray(result) ? result : [] });
-        }
+        const result = await runKomodoEval(payload, clientId, reqId);
+        reply(clientId, reqId, true, result);
       } catch (err) {
         reply(clientId, reqId, false, null, err);
       }
@@ -755,14 +1051,8 @@
     }
 
     if (type === "KOMODO_STOP") {
-      if (komodoState.worker) {
-        try {
-          komodoState.worker.postMessage("stop");
-        } catch (_) {}
-      }
-      if (komodoState.activeJob) {
-        clearKomodoJob(komodoState.activeJob, "resolve", { superseded: true, moves: [] });
-      }
+      komodoRequestSeq += 1;
+      stopKomodoSearch();
       reply(clientId, reqId, true, { stopped: true });
       return;
     }
@@ -785,7 +1075,7 @@
 
     if (type === "TORCH_ANALYZE") {
       try {
-        const result = await runTorchAnalyze(payload);
+        const result = await runTorchAnalyze(payload, clientId, reqId);
         reply(clientId, reqId, true, result);
       } catch (err) {
         reply(clientId, reqId, false, null, err);

@@ -1,266 +1,6 @@
 const default_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 let squareTo = "";
 let lastwidth = 9999;
-const swalThemeCSS = `
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
-    :root {
-      --olive-vivid:   #C4883B;
-      --olive-bright:  #D4A76A;
-      --olive-mid:     #8B6914;
-      --olive-border:  rgba(196,136,59,0.45);
-      --bg-panel:      #1A1308;
-      --bg-deep:       #0D0A05;
-      --bg-card:       #201710;
-      --bg-hover:      #28200F;
-      --border-strong: #4A3820;
-      --danger:        #B84A4A;
-      --grey-fish:     #F0E6D4;
-      --text-main:     #F0E6D4;
-      --text-soft:     #A89878;
-      --text-dim:      #7A6B50;
-      --font-mono:     'Space Mono', ui-monospace, monospace;
-      --font-body:     'Space Mono', ui-monospace, monospace;
-    }
-    .swal2-popup.swal-rederic {
-      font-family: var(--font-body) !important;
-      background: var(--bg-panel) !important;
-      background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.15) 0 1px, transparent 1px 3px) !important;
-      border: 2px solid var(--olive-mid) !important;
-      border-radius: 0 !important;
-      padding: 32px 28px 24px !important;
-      box-shadow: 6px 6px 0 rgba(0,0,0,0.85), inset 0 0 0 2px var(--bg-deep) !important;
-      max-width: 460px !important;
-      width: 94% !important;
-      position: relative;
-    }
-    .swal2-popup.swal-rederic::before {
-      content: '';
-      position: absolute;
-      top: -2px; left: -2px; right: -2px;
-      height: 4px;
-      background: repeating-linear-gradient(90deg, var(--olive-vivid) 0 8px, transparent 8px 12px);
-      border-radius: 0;
-    }
-    .swal2-popup.swal-rederic .swal2-title {
-      font-family: var(--font-mono) !important;
-      font-size: 13px !important;
-      font-weight: 700 !important;
-      letter-spacing: 3px !important;
-      text-transform: uppercase !important;
-      color: var(--text-main) !important;
-      text-shadow: 2px 2px 0 var(--bg-deep) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-html-container {
-      color: var(--text-soft) !important;
-      font-size: 13px !important;
-      line-height: 1.65 !important;
-      margin: 0 !important;
-    }
-    .swal2-popup.swal-rederic .swal2-close {
-      color: var(--text-dim) !important;
-      font-size: 20px !important;
-      border: 2px solid var(--border-strong) !important;
-      border-radius: 0 !important;
-      background: transparent !important;
-      transition: all 0.1s steps(2,end) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-close:hover {
-      color: var(--danger) !important;
-      border-color: var(--danger) !important;
-      background: var(--bg-hover) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-confirm,
-    .swal2-popup.swal-rederic .swal2-cancel {
-      font-family: var(--font-mono) !important;
-      font-size: 11px !important;
-      font-weight: 700 !important;
-      letter-spacing: 1.5px !important;
-      text-transform: uppercase !important;
-      padding: 10px 24px !important;
-      border-radius: 0 !important;
-      box-shadow: 3px 3px 0 rgba(0,0,0,0.85) !important;
-      transition: all 0.1s steps(2,end) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-confirm {
-      background: var(--bg-card) !important;
-      border: 2px solid var(--olive-vivid) !important;
-      color: var(--olive-bright) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-confirm:hover {
-      transform: translate(-1px,-1px);
-      box-shadow: 4px 4px 0 rgba(0,0,0,0.85) !important;
-      background: var(--bg-hover) !important;
-      color: #fff !important;
-    }
-    .swal2-popup.swal-rederic .swal2-confirm:active {
-      transform: translate(2px,2px);
-      box-shadow: 1px 1px 0 rgba(0,0,0,0.85) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-cancel {
-      background: var(--bg-panel) !important;
-      border: 2px solid var(--border-strong) !important;
-      color: var(--text-soft) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-cancel:hover {
-      transform: translate(-1px,-1px);
-      box-shadow: 4px 4px 0 rgba(0,0,0,0.85) !important;
-      background: var(--bg-hover) !important;
-      color: var(--text-main) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-cancel:active {
-      transform: translate(2px,2px);
-      box-shadow: 1px 1px 0 rgba(0,0,0,0.85) !important;
-    }
-    .swal2-popup.swal-rederic .swal2-actions {
-      margin-top: 18px !important;
-      gap: 10px !important;
-    }
-    .swal2-container.swal2-backdrop-show {
-      background: rgba(8,6,3,0.78) !important;
-      backdrop-filter: blur(2px) !important;
-    }
-
-    .chv3-loading-wrap {
-      margin: 18px 0 8px;
-    }
-    .chv3-loading-label {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--text-dim);
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 8px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-    .chv3-bar-track {
-      width: 100%;
-      height: 10px;
-      background: var(--bg-deep);
-      border-radius: 0;
-      overflow: hidden;
-      border: 2px solid var(--border-strong);
-    }
-    .chv3-bar-fill {
-      height: 100%;
-      width: 0%;
-      background: repeating-linear-gradient(90deg, var(--olive-vivid) 0 8px, var(--olive-mid) 8px 16px);
-      border-radius: 0;
-      transition: width 0.35s steps(8,end);
-    }
-    .chv3-game-label {
-      font-family: var(--font-mono);
-      font-size: 9px;
-      color: var(--text-dim);
-      margin-top: 7px;
-      min-height: 14px;
-      text-align: left;
-      letter-spacing: 0.5px;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .stat-card {
-      background: var(--bg-card);
-      border: 2px solid var(--border-strong);
-      border-radius: 0;
-      box-shadow: 3px 3px 0 rgba(0,0,0,0.6);
-      padding: 13px 10px;
-      text-align: center;
-    }
-    .stat-card .s-label {
-      font-family: var(--font-mono);
-      font-size: 8px;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      color: var(--text-dim);
-      display: block;
-      margin-bottom: 5px;
-    }
-    .stat-card .s-value {
-      font-family: var(--font-mono);
-      font-size: 21px;
-      font-weight: 700;
-      color: var(--text-main);
-      text-shadow: 2px 2px 0 var(--bg-deep);
-    }
-    .stat-card.s-win  .s-value { color: var(--olive-bright); }
-    .stat-card.s-lost .s-value { color: var(--danger); }
-    .stat-card.s-draw .s-value { color: #D6C85A; }
-    .stat-card.s-acc  .s-value { color: var(--olive-vivid); }
-
-    .safety-row {
-      background: var(--bg-card);
-      border: 2px solid var(--border-strong);
-      border-radius: 0;
-      box-shadow: 3px 3px 0 rgba(0,0,0,0.6);
-      padding: 13px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-    .safety-row .s-label {
-      font-family: var(--font-mono);
-      font-size: 8px;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      color: var(--text-dim);
-      display: block;
-      margin-bottom: 4px;
-    }
-    .safety-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      padding: 5px 10px;
-      border-radius: 0;
-      border-width: 2px;
-      border-style: solid;
-    }
-    .badge-legit   { background: rgba(196,136,59,0.15);  color: var(--olive-bright); border-color: var(--olive-mid); }
-    .badge-sus     { background: rgba(184,74,74,0.15);   color: #CE7B7B; border-color: var(--danger); }
-    .badge-cheater { background: rgba(168,152,120,0.12); color: var(--text-soft); border-color: var(--border-strong); }
-    .dot { width: 7px; height: 7px; border-radius: 0; display: inline-block; }
-    .dot-legit   { background: var(--olive-vivid); }
-    .dot-sus     { background: var(--danger); }
-    .dot-cheater { background: var(--text-soft); }
-
-    .swal-footer-note {
-      padding: 11px 14px;
-      background: var(--bg-deep);
-      border: 2px dashed var(--border-strong);
-      border-radius: 0;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      line-height: 1.6;
-      color: var(--text-soft);
-      text-align: left;
-      margin-bottom: 14px;
-    }
-    .swal-footer-note::before { content: '// '; color: var(--olive-vivid); font-weight: 700; }
-    .swal-author {
-      display: block;
-      text-align: right;
-      font-family: var(--font-mono);
-      font-size: 9px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--text-dim);
-    }
-  </style>
-`;
-const audioLichess = new Audio();
 
 // old code
 
@@ -320,8 +60,6 @@ let userName = null;
 let lastClassification = null;
 let moveIndex_ = 999;
 let isGameOverFlag = true;
-const chessComAudio = new Audio();
-chessComAudio.onended = null;
 let lastFenForAnalyzis =
   "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -668,8 +406,6 @@ const coachs = [
   {
     lang: "en_US",
     link: "https://text-and-audio.chess.com/prod/released/Botez_coach/en-US/",
-    prefix: "load-and-set-coach-asset text_id Generic_coach locale en-US json",
-    asset: "coach-assets/Botez_coach.json",
     prefix: "fetch load-and-set-coach-asset text_id Botez_coach locale en-US bzp",
     asset: "coach-assets/Botez_coach.bzp",
   },
@@ -923,15 +659,10 @@ window.addEventListener("keydown", (e) => {
   useRetroIconColors = !useRetroIconColors;
   applyIconPalette();
 
-  const toast = document.createElement("div");
-  toast.textContent = useRetroIconColors ? "RETRO COLORS ON" : "CLASSIC COLORS";
-  toast.style.cssText =
-    "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);" +
-    "z-index:2147483647;padding:8px 18px;background:#1A1308;color:#D4A76A;" +
-    "border:2px solid #8B6914;box-shadow:4px 4px 0 rgba(0,0,0,.85);" +
-    'font-family:"Space Mono",monospace;font-size:11px;letter-spacing:2px;';
-  document.body.appendChild(toast);
-  setTimeout(() => toast.remove(), 1400);
+  const label = useRetroIconColors ? "Retro icon colors" : "Classic icon colors";
+  if (typeof IchessUI !== "undefined") {
+    IchessUI.showToast(label, 1400);
+  }
 });
 
 const classificationColor = {
@@ -965,60 +696,81 @@ function getMoveFromFEN(fenBefore, fenAfter) {
   return null;
 }
 
+function detectBoardOrientation(board, fallbackSide = "white") {
+  if (!board) return fallbackSide;
+  if (board.classList && board.classList.contains("flipped")) return "black";
+  const cgWrap = board.closest ? board.closest(".cg-wrap") : null;
+  if (cgWrap && cgWrap.classList.contains("orientation-black")) return "black";
+  if (cgWrap && cgWrap.classList.contains("orientation-white")) return "white";
+  const cgBoard = board.querySelector ? board.querySelector("cg-board") : null;
+  const target = cgBoard || board;
+  const transform = (target.style && target.style.transform) || "";
+  if (transform.includes("rotate(180deg)")) return "black";
+  if (transform.includes("rotate(0deg)")) return "white";
+  return fallbackSide === "black" ? "black" : "white";
+}
+
+function squareToBoardCoords(square, side, boardSize) {
+  if (!square || typeof square !== "string" || !/^[a-h][1-8]$/i.test(square)) {
+    return null;
+  }
+  const lower = square.toLowerCase();
+  const squareSize = boardSize / 8;
+  const file = lower.charCodeAt(0) - 97;
+  const rank = parseInt(lower[1], 10);
+  if (side === "black") {
+    return {
+      x: (7 - file) * squareSize,
+      y: (rank - 1) * squareSize,
+      squareSize,
+    };
+  }
+  return {
+    x: file * squareSize,
+    y: (8 - rank) * squareSize,
+    squareSize,
+  };
+}
+
 function placeSVGOnBoard(side, square, svgCode) {
+  if (!svgCode || typeof square !== "string") return;
+  const sq = square.slice(0, 2);
+  if (!/^[a-h][1-8]$/i.test(sq)) return;
+
   const board =
     document.querySelector("wc-chess-board") ||
     document.querySelector("cg-board")?.parentElement;
-
-  if (!board) {
-    console.log("no board");
-    return;
-  }
-
-  const wrapperTmp = document.createElement("div");
-  wrapperTmp.innerHTML = svgCode;
-
-  let detectedColor = null;
-
-  const bg = wrapperTmp.querySelector(".icon-background");
-  if (bg) {
-    detectedColor = bg.getAttribute("fill");
-  }
-
-  if (!detectedColor) {
-    const anyFill = wrapperTmp.querySelector("[fill]");
-    detectedColor = anyFill?.getAttribute("fill") || "#000";
-  }
+  if (!board) return;
 
   const rect = board.getBoundingClientRect();
-  const boardSize = rect.width;
-  const squareSize = boardSize / 8;
+  if (!rect || rect.width <= 0) return;
 
-  const file = square.charCodeAt(0) - 97;
-  const rank = parseInt(square[1]);
-
-  let x, y;
-
-  if (side === "white") {
-    x = file * squareSize;
-    y = (8 - rank) * squareSize;
-  } else {
-    x = (7 - file) * squareSize;
-    y = (rank - 1) * squareSize;
-  }
-
-  const squareContainer = document.createElement("div");
-  squareContainer.style.position = "absolute";
-  squareContainer.style.left = rect.left + x + squareSize + "px";
-  squareContainer.style.top = rect.top + y + "px";
-  squareContainer.style.pointerEvents = "none";
+  const resolvedSide = detectBoardOrientation(board, side);
+  const coords = squareToBoardCoords(sq, resolvedSide, rect.width);
+  if (!coords) return;
 
   const wrapper = document.createElement("div");
   wrapper.innerHTML = svgCode;
-
   const svg = wrapper.querySelector("svg");
+  if (!svg) return;
+
+  let detectedColor = null;
+  const bg = svg.querySelector(".icon-background");
+  if (bg) detectedColor = bg.getAttribute("fill");
+  if (!detectedColor) {
+    const anyFill = svg.querySelector("[fill]");
+    detectedColor = anyFill?.getAttribute("fill") || "#c9a25e";
+  }
+
+  const squareContainer = document.createElement("div");
+  squareContainer.setAttribute("data-ichess-marker", "1");
+  squareContainer.style.position = "absolute";
+  squareContainer.style.left = `${rect.left + window.scrollX + coords.x + coords.squareSize}px`;
+  squareContainer.style.top = `${rect.top + window.scrollY + coords.y}px`;
+  squareContainer.style.pointerEvents = "none";
+  squareContainer.style.zIndex = "9999";
+
   svg.style.position = "absolute";
-  svg.style.zIndex = "9999";
   svg.style.borderRadius = "50%";
   svg.style.overflow = "visible";
 
@@ -1026,74 +778,44 @@ function placeSVGOnBoard(side, square, svgCode) {
   document.body.appendChild(squareContainer);
 
   requestAnimationFrame(() => {
-    const box = svg.getBBox();
-    const svgW = box.width;
-    const svgH = box.height;
-    svg.style.left = -svgW / 2 + "px";
-    svg.style.top = -svgH / 2 + "px";
+    try {
+      const box = svg.getBBox();
+      if (box && box.width > 0 && box.height > 0) {
+        svg.style.left = `${-box.width / 2}px`;
+        svg.style.top = `${-box.height / 2}px`;
+      }
+    } catch (_) {}
 
-    const isBrilliant =
-      detectedColor?.toLowerCase() === activePalette().brilliant;
-    const isGreatFind =
-      detectedColor?.toLowerCase() === activePalette().great;
-    const isBlunder = detectedColor?.toLowerCase() === "#fa412d";
-
-    // ─── BRILLIANT : double pulse inversé ────────────────────────────────────
-    if (isBrilliant) {
+    const colorLower = (detectedColor || "").toLowerCase();
+    if (colorLower === activePalette().brilliant) {
       svg.animate(
         [
           { transform: "scale(1)", offset: 0 },
-          { transform: "scale(1.45)", offset: 0.35, easing: "ease-out" },
-          { transform: "scale(0.82)", offset: 0.65, easing: "ease-in-out" },
-          { transform: "scale(1.1)", offset: 0.82, easing: "ease-out" },
+          { transform: "scale(1.35)", offset: 0.35, easing: "ease-out" },
+          { transform: "scale(0.88)", offset: 0.65, easing: "ease-in-out" },
+          { transform: "scale(1.06)", offset: 0.85, easing: "ease-out" },
           { transform: "scale(1)", offset: 1 },
         ],
-        {
-          duration: 700,
-          easing: "ease-in",
-          fill: "forwards",
-        },
+        { duration: 600, fill: "forwards" },
       );
-    }
-
-    // ─── GREAT FIND : respiration douce ──────────────────────────────────────
-    if (isGreatFind) {
+    } else if (colorLower === activePalette().great) {
       svg.animate(
         [
           { transform: "scale(1)", offset: 0 },
-          { transform: "scale(1.1)", offset: 0.2, easing: "ease-in-out" },
-          { transform: "scale(1)", offset: 0.4, easing: "ease-in-out" },
-          { transform: "scale(1.08)", offset: 0.6, easing: "ease-in-out" },
-          { transform: "scale(1)", offset: 0.8, easing: "ease-in-out" },
-          { transform: "scale(1.05)", offset: 0.9, easing: "ease-in-out" },
+          { transform: "scale(1.12)", offset: 0.4, easing: "ease-in-out" },
           { transform: "scale(1)", offset: 1 },
         ],
-        {
-          duration: 2800,
-          easing: "ease-in-out",
-          fill: "forwards",
-        },
+        { duration: 750, fill: "forwards" },
       );
-    }
-
-    // ─── BLUNDER : chute / bâtiment qui tombe ────────────────────────────────
-    if (isBlunder) {
+    } else if (colorLower === "#fa412d") {
       svg.style.transformOrigin = "bottom center";
-
       svg.animate(
         [
           { transform: "rotate(0deg)", offset: 0 },
-          { transform: "rotate(3deg)", offset: 0.3, easing: "ease-in" },
-          { transform: "rotate(7deg)", offset: 0.6, easing: "ease-in" },
-          { transform: "rotate(12deg)", offset: 0.8, easing: "ease-out" },
-          { transform: "rotate(15deg)", offset: 0.92, easing: "ease-out" },
-          { transform: "rotate(16deg)", offset: 1 },
+          { transform: "rotate(10deg)", offset: 0.6, easing: "ease-in" },
+          { transform: "rotate(14deg)", offset: 1, easing: "ease-out" },
         ],
-        {
-          duration: 1200,
-          easing: "ease-in",
-          fill: "forwards",
-        },
+        { duration: 550, fill: "forwards" },
       );
     }
   });
@@ -1101,68 +823,22 @@ function placeSVGOnBoard(side, square, svgCode) {
   if (window.location.host === "www.chess.com") {
     document.querySelectorAll('.highlight[class*="square-"]').forEach((el) => {
       el.style.backgroundColor = detectedColor;
-      el.style.opacity = "0.6";
+      el.style.opacity = "0.55";
     });
-  }
-
-  if (window.location.host === "lichess.org") {
+  } else if (window.location.host === "lichess.org") {
     document.querySelectorAll(".last-move").forEach((el) => {
       el.style.setProperty("background-color", detectedColor, "important");
-      el.style.setProperty("opacity", "0.6", "important");
+      el.style.setProperty("opacity", "0.55", "important");
     });
   }
-}
-
-function clickButtonsByText(text) {
-  const buttons = Array.from(document.querySelectorAll("button"));
-  const targetButtons = buttons.filter((btn) =>
-    btn.innerText.trim().includes(text),
-  );
-  if (targetButtons.length === 0) return;
-  targetButtons[0].click();
-  targetButtons.shift();
-  setTimeout(() => clickButtonsByText(text), 100);
-}
-
-function preInjection() {
-  const s = document.createElement("script");
-  s.src = chrome.runtime.getURL("scripts/sub-main.js");
-  (document.head || document.documentElement).appendChild(s);
-  s.onload = () => s.remove();
-}
-
-preInjection();
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function countMoves(fenString) {
-  const parts = fenString.split("moves");
-  if (parts.length < 2) return 0;
-  const movesPart = parts[1].trim();
-  const movesArray = movesPart.split(/\s+/);
-  return movesArray.length;
-}
-
-function randomIntBetween(min, max) {
-  min = Math.ceil(min);
-  max = Math.floor(max);
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function getRandomElement(arr) {
-  if (!Array.isArray(arr) || arr.length === 0) return null;
-  const index = Math.floor(Math.random() * arr.length);
-  return arr[index];
 }
 
 function clearHighlightSquares() {
   document.querySelectorAll(".customH").forEach((el) => el.remove());
 }
 function clearHint() {
-  const className = "." + classMoveClassification;
-  document.querySelectorAll(className).forEach((el) => el.remove());
+  document.querySelectorAll('[data-ichess-marker="1"]').forEach((el) => el.remove());
+  document.querySelectorAll("." + classMoveClassification).forEach((el) => el.remove());
 }
 
 const interval = 100;
@@ -1189,9 +865,6 @@ let config = {
 };
 
 // ─── Subtitle Overlay ────────────────────────────────────────────────────────
-let _subtitleEl = null;
-let _subtitleImg = null;
-let _subtitleText = null;
 const _coachPfpMap = {
   0: "coachdavid.png", 48: "coachlevy.png", 49: "coachmagnus.png", 50: "coachhikaru.png",
   51: "coachanna.png", 52: "coachcanty.png", 53: "coachvishy.png", 54: "coachtania.png",
@@ -1199,39 +872,14 @@ const _coachPfpMap = {
   59: "coachruben.png",
 };
 function showSubtitle(text) {
-  if (!config.showSubtitles || !text) return;
-  if (!_subtitleEl) {
-    _subtitleEl = document.createElement("div");
-    _subtitleEl.id = "ichess-coach-subtitle";
-    _subtitleEl.style.cssText =
-      "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999998;" +
-      "display:flex;align-items:center;gap:10px;" +
-      "max-width:560px;width:auto;padding:10px 16px;" +
-      "background:#1A1308;border:2px solid #8B6914;border-radius:0;" +
-      "font-family:'Space Mono',monospace;font-size:12px;line-height:1.6;" +
-      "color:#F0E6D4;letter-spacing:.3px;box-shadow:4px 4px 0 rgba(0,0,0,.85);" +
-      "opacity:0;transition:opacity .15s steps(3,end);pointer-events:none;";
-    _subtitleImg = document.createElement("img");
-    _subtitleImg.style.cssText =
-      "width:36px;height:36px;flex-shrink:0;border:1px solid #8B6914;object-fit:cover;";
-    _subtitleText = document.createElement("span");
-    _subtitleText.style.cssText = "flex:1;text-align:left;";
-    _subtitleEl.appendChild(_subtitleImg);
-    _subtitleEl.appendChild(_subtitleText);
-    document.body.appendChild(_subtitleEl);
-  }
+  if (!config.showSubtitles || !text || typeof IchessUI === "undefined") return;
   const pfp = _coachPfpMap[config.coach];
-  if (pfp) {
-    _subtitleImg.src = chrome.runtime.getURL("scripts/coach-assets/coach_pfp/" + pfp);
-    _subtitleImg.style.display = "";
-  } else {
-    _subtitleImg.style.display = "none";
-  }
-  _subtitleText.textContent = text;
-  _subtitleEl.style.opacity = "1";
+  const pfpUrl = pfp ? chrome.runtime.getURL("scripts/coach-assets/coach_pfp/" + pfp) : null;
+  IchessUI.setTheme(config.menuTheme || "dark");
+  IchessUI.showSubtitle(text, pfpUrl);
 }
 function hideSubtitle() {
-  if (_subtitleEl) _subtitleEl.style.opacity = "0";
+  if (typeof IchessUI !== "undefined") IchessUI.hideSubtitle();
 }
 
 // ─── Initialize after all modules are loaded ────────────────────────────────
