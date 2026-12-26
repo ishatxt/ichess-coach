@@ -1,8 +1,53 @@
 // ─── iChess Coach – Main Site Logic ────────────────────────────────────────
 // Loaded last. Depends on globals from core.js and core-engine.js.
 // Provides: start(), showUpdateBanner()
-    const start = () => {
-      if (window.location.host === "www.chess.com") {
+let _ichessStarted = false;
+
+function shouldRunKomodo() {
+  return Boolean(
+    config && (config.showEval || config.showEngineLines || config.onlyShowEval),
+  );
+}
+
+function shouldRunTorch() {
+  return Boolean(
+    config &&
+      ((config.coach !== undefined && config.coach < 988) ||
+        config.moveClassification),
+  );
+}
+
+function sendDebugger() {
+  try {
+    chrome.runtime.sendMessage({ type: "ATTACH_DEBUGGER" }, () => {
+      void chrome.runtime.lastError;
+    });
+  } catch (_) {}
+}
+
+function playAudio(url) {
+  if (!url) return;
+  try {
+    chrome.runtime.sendMessage({ type: "FETCH_AUDIO", url }, (res) => {
+      if (chrome.runtime.lastError || !res || !res.b64) return;
+      if (typeof audioLichess !== "undefined" && audioLichess) {
+        audioLichess.src = "data:audio/mpeg;base64," + res.b64;
+        audioLichess.play().catch(() => {});
+      }
+    });
+  } catch (_) {}
+}
+
+function send1() {}
+function send2() {}
+function send3() {}
+function send4() {}
+
+const start = () => {
+  if (_ichessStarted) return;
+  _ichessStarted = true;
+
+  if (window.location.host === "www.chess.com") {
         let lastFEN = "";
         let uciHistory = "";
         let fen_ = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -34,9 +79,8 @@
         // chess.com — design identique à lichess
         function createEvalBar(initialScore = "0.0", initialColor = "white") {
           const boardContainer = document.querySelector(".board");
+          if (!boardContainer || !boardContainer.parentNode) return console.error("Plateau non trouvé !");
           let w_ = boardContainer.offsetWidth;
-
-          if (!boardContainer) return console.error("Plateau non trouvé !");
 
           const evalContainer = document.createElement("div");
           evalContainer.id = "customEval";
@@ -231,16 +275,16 @@
               const whiteElo = getElo(getSide())?.white || 3200;
               const blackElo = getElo(getSide())?.black || 3200;
 
-              if (coach) {
+              if (shouldRunTorch() && coach) {
                 coach
                   .getChat(uciHistory, getSide(), whiteElo, blackElo)
                   .then((result) => {
-                    // console.log(result);
+                    if (!result) return;
 
                     if (lastFEN === result.fen) {
                       if (config.speach && result.urlAudio) {
                         chessComAudio.src = result.urlAudio;
-                        chessComAudio.play();
+                        chessComAudio.play().catch(() => {});
                       }
                       showSubtitle(result.sentence);
 
@@ -282,16 +326,16 @@
             clearHighlightSquares();
 
             if (
-              (getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
-              (getSide()[0] === "b" && fen_.split(" ")[1] === "b")
+              shouldRunKomodo() &&
+              ((getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
+                (getSide()[0] === "b" && fen_.split(" ")[1] === "b"))
             ) {
               engine.getMovesByFen(fen_, getSide()).then((moves) => {
                 send4(moves);
                 keyMove = moves;
-                                if (moves.length > 0 && evalObj) {
+                if (moves.length > 0 && evalObj) {
                   evalObj.update(moves[0].eval, getSide());
                 }
-                
               });
             }
           }
@@ -309,12 +353,17 @@
             }
 
             config = newConfig;
-            engine.updateConfig(
-              config.lines,
-              config.depth,
-              config.style,
-              config.elo,
-            );
+            if (typeof syncCoachInstance === "function") {
+              syncCoachInstance();
+            }
+            if (shouldRunKomodo()) {
+              engine.updateConfig(
+                config.lines,
+                config.depth,
+                config.style,
+                config.elo,
+              );
+            }
 
             if (!config.showAccWidget && document.querySelector("#acc-widget")) {
               statObj = null;
@@ -324,17 +373,17 @@
             clearHighlightSquares();
 
             if (
-              (getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
-              (getSide()[0] === "b" && fen_.split(" ")[1] === "b")
+              shouldRunKomodo() &&
+              ((getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
+                (getSide()[0] === "b" && fen_.split(" ")[1] === "b"))
             ) {
               engine.getMovesByFen(fen_, getSide()).then((moves) => {
                 send4(moves);
                 keyMove = moves;
 
-                                if (moves.length > 0 && evalObj) {
+                if (moves.length > 0 && evalObj) {
                   evalObj.update(moves[0].eval, getSide());
                 }
-                
               });
             }
           }
@@ -366,9 +415,8 @@
 
         function createEvalBar(initialScore = "0.0", initialColor = "white") {
           const boardContainer = document.querySelector("cg-board");
+          if (!boardContainer || !boardContainer.parentNode) return console.error("Plateau non trouvé !");
           let w_ = boardContainer.offsetWidth;
-
-          if (!boardContainer) return console.error("Plateau non trouvé !");
 
           // Conteneur principal
           const evalContainer = document.createElement("div");
@@ -506,6 +554,8 @@
         /////////////////////////////////////////////   calculation /////////////////////////////////////////////
         function inject() {
           window.addEventListener("message", (event) => {
+            if (event.source !== window) return;
+
             if (config.showAccWidget && config.coach < 998 && !document.querySelector("#acc-widget")) {
               statObj = createSimpleAccuracyDisplay(
                 100,
@@ -523,7 +573,6 @@
               document.querySelector("#acc-widget").remove();
             }
 
-            if (event.source !== window) return;
             if (event.data && event.data.type === "FEN_RESPONSE") {
               let fenTemp = event.data.fen;
 
@@ -534,26 +583,20 @@
 
               if (fenTemp !== fen_) {
                 fen_ = fenTemp;
-                // chrome.runtime.sendMessage({ type: "FROM_CONTENT", fen: fen_ });
                 send2(fen_);
 
                 clearHighlightSquares();
 
                 if (
-                  (getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
-                  (getSide()[0] === "b" && fen_.split(" ")[1] === "b")
+                  shouldRunKomodo() &&
+                  ((getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
+                    (getSide()[0] === "b" && fen_.split(" ")[1] === "b"))
                 ) {
                   engine.getMovesByFen(fen_, getSide()).then(async (moves) => {
-                    
                     keyMove = moves;
                     if (moves.length > 0 && evalObj) {
                       evalObj.update(moves[0].eval, getSide());
                     }
-
-                                        // chrome.runtime.sendMessage({
-                    //   type: "FROM_CONTENT",
-                    //   data: moves,
-                    // });
                     send3(moves);
                   });
                 }
@@ -596,12 +639,17 @@
             }
 
             config = newConfig;
-            engine.updateConfig(
-              config.lines,
-              config.depth,
-              config.style,
-              config.elo,
-            );
+            if (typeof syncCoachInstance === "function") {
+              syncCoachInstance();
+            }
+            if (shouldRunKomodo()) {
+              engine.updateConfig(
+                config.lines,
+                config.depth,
+                config.style,
+                config.elo,
+              );
+            }
 
             if (!config.showAccWidget && document.querySelector("#acc-widget")) {
               statObj = null;
@@ -610,17 +658,16 @@
 
             clearHighlightSquares();
             if (
-              (getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
-              (getSide()[0] === "b" && fen_.split(" ")[1] === "b")
+              shouldRunKomodo() &&
+              ((getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
+                (getSide()[0] === "b" && fen_.split(" ")[1] === "b"))
             ) {
               engine.getMovesByFen(fen_, getSide()).then(async (moves) => {
-                
                 keyMove = moves;
                 if (moves.length > 0 && evalObj) {
                   evalObj.update(moves[0].eval, getSide());
                 }
-
-                                send3(moves);
+                send3(moves);
               });
             }
           }
@@ -637,11 +684,11 @@
             const whiteElo_ = getElo(getSide())?.white || 3200;
             const blackElo_ = getElo(getSide())?.black || 3200;
 
-            if (coach) {
+            if (shouldRunTorch() && coach) {
               coach
                 .getChat(uciH_, getSide(), whiteElo_, blackElo_)
                 .then((result) => {
-                  // console.log(result);
+                  if (!result) return;
                   const urlAudio_ = result.urlAudio;
 
                   if (config.speach && result.urlAudio) {
@@ -726,10 +773,10 @@
           return side;
         }
 
-                function createEvalBar(initialScore = "0.0", initialColor = "white") {
+        function createEvalBar(initialScore = "0.0", initialColor = "white") {
           const boardContainer = document.querySelector("cg-board");
 
-          if (!boardContainer) return console.error("Plateau non trouvé !");
+          if (!boardContainer || !boardContainer.parentNode) return console.error("Plateau non trouvé !");
           let w_ = boardContainer.offsetWidth;
           const evalContainer = document.createElement("div");
           evalContainer.id = "customEval";
@@ -882,8 +929,9 @@
             }
 
             if (
-              (getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
-              (getSide()[0] === "b" && fen_.split(" ")[1] === "b")
+              shouldRunKomodo() &&
+              ((getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
+                (getSide()[0] === "b" && fen_.split(" ")[1] === "b"))
             ) {
               engine.getMovesByFen(fen_, getSide()).then((moves) => {
                 keyMove = moves;
@@ -892,8 +940,7 @@
                 if (moves.length > 0 && evalObj) {
                   evalObj.update(moves[0].eval, getSide());
                 }
-
-                              });
+              });
             }
           }
         }, interval);
@@ -908,12 +955,17 @@
             }
 
             config = newConfig;
-            engine.updateConfig(
-              config.lines,
-              config.depth,
-              config.style,
-              config.elo,
-            );
+            if (typeof syncCoachInstance === "function") {
+              syncCoachInstance();
+            }
+            if (shouldRunKomodo()) {
+              engine.updateConfig(
+                config.lines,
+                config.depth,
+                config.style,
+                config.elo,
+              );
+            }
 
             if (!config.showAccWidget && document.querySelector("#acc-widget")) {
               statObj = null;
@@ -922,21 +974,17 @@
 
             clearHighlightSquares();
             if (
-              (getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
-              (getSide()[0] === "b" && fen_.split(" ")[1] === "b")
+              shouldRunKomodo() &&
+              ((getSide()[0] === "w" && fen_.split(" ")[1] === "w") ||
+                (getSide()[0] === "b" && fen_.split(" ")[1] === "b"))
             ) {
               engine.getMovesByFen(fen_, getSide()).then((moves) => {
                 keyMove = moves;
-                // chrome.runtime.sendMessage({
-                //   type: "FROM_CONTENT",
-                //   data: moves,
-                // });
                 send3(moves);
                 if (moves.length > 0 && evalObj) {
                   evalObj.update(moves[0].eval, getSide());
                 }
-
-                              });
+              });
             }
           }
         });
@@ -952,13 +1000,14 @@
 
             const uci__ = message.uci;
 
-            if (coach) {
+            if (shouldRunTorch() && coach) {
               coach
                 .getChat(uci__, getSide(), whiteElo, blackElo)
                 .then((result) => {
+                  if (!result) return;
                   if (config.speach && result.urlAudio) {
                     chessComAudio.src = result.urlAudio;
-                    chessComAudio.play();
+                    chessComAudio.play().catch(() => {});
                   }
                   showSubtitle(result.sentence);
 
@@ -995,7 +1044,7 @@
       }
     };
 
-    start();
+    // start() is invoked once by core.js after chessConfig finishes loading.
 
 (function showUpdateBanner() {
   if (document.getElementById("ichess-update-banner")) return;

@@ -104,6 +104,219 @@ function sendMovesToSite(type, moves, urlPattern) {
 // Stockage global des listeners par tabId
 const activeListeners = {};
 
+// ─── Persistent Offscreen Engine Hub & Port Router ──────────────────────────
+const OFFSCREEN_PATH = "offscreen/offscreen.html";
+const OFFSCREEN_PORT_NAME = "ichess-offscreen";
+const CLIENT_PORT_NAME = "ichess-client";
+const MAX_PENDING_MESSAGES = 64;
+
+let creatingOffscreenPromise = null;
+let offscreenPort = null;
+let nextClientSeq = 1;
+const clientPorts = new Map(); // clientId -> chrome.runtime.Port
+const pendingToOffscreen = []; // queued while offscreen connects/reconnects
+
+async function hasOffscreenDocument() {
+  const offscreenUrl = chrome.runtime.getURL(OFFSCREEN_PATH);
+  if (typeof chrome.runtime.getContexts === "function") {
+    const contexts = await chrome.runtime.getContexts({
+      contextTypes: ["OFFSCREEN_DOCUMENT"],
+      documentUrls: [offscreenUrl],
+    });
+    return contexts.length > 0;
+  }
+  if (typeof clients !== "undefined" && typeof clients.matchAll === "function") {
+    const matched = await clients.matchAll();
+    return matched.some((c) => c.url === offscreenUrl);
+  }
+  return false;
+}
+
+async function ensureOffscreenDocument() {
+  if (!chrome.offscreen || typeof chrome.offscreen.createDocument !== "function") {
+    throw new Error("chrome.offscreen API unavailable");
+  }
+  if (await hasOffscreenDocument()) {
+    return true;
+  }
+  if (creatingOffscreenPromise) {
+    return creatingOffscreenPromise;
+  }
+  creatingOffscreenPromise = chrome.offscreen
+    .createDocument({
+      url: OFFSCREEN_PATH,
+      reasons: ["WORKERS", "AUDIO_PLAYBACK"],
+      justification:
+        "Host shared Komodo and Torch WASM chess engine workers across tabs and play coach audio.",
+    })
+    .then(() => true)
+    .catch(async (err) => {
+      // Handle race where another wake created it concurrently.
+      if (await hasOffscreenDocument()) return true;
+      throw err;
+    })
+    .finally(() => {
+      creatingOffscreenPromise = null;
+    });
+  return creatingOffscreenPromise;
+}
+
+function flushPendingToOffscreen() {
+  if (!offscreenPort) return;
+  while (pendingToOffscreen.length > 0) {
+    const msg = pendingToOffscreen.shift();
+    try {
+      offscreenPort.postMessage(msg);
+    } catch (err) {
+      pendingToOffscreen.unshift(msg);
+      offscreenPort = null;
+      requestOffscreenReconnect();
+      return;
+    }
+  }
+}
+
+function requestOffscreenReconnect() {
+  ensureOffscreenDocument()
+    .then(() => {
+      try {
+        chrome.runtime.sendMessage(
+          { target: "offscreen", type: "OFFSCREEN_RECONNECT" },
+          () => {
+            // Suppress unchecked runtime.lastError if offscreen is still booting.
+            void chrome.runtime.lastError;
+          },
+        );
+      } catch (_) {}
+    })
+    .catch((err) => {
+      console.warn("[iChess Hub] Offscreen ensure failed:", err && err.message);
+      // Fail queued requests so callers do not hang indefinitely.
+      while (pendingToOffscreen.length > 0) {
+        const msg = pendingToOffscreen.shift();
+        const client = clientPorts.get(msg.clientId);
+        if (client && msg.reqId !== undefined) {
+          try {
+            client.postMessage({
+              type: "ENGINE_RESPONSE",
+              reqId: msg.reqId,
+              ok: false,
+              error: (err && err.message) || "Offscreen engine hub unavailable",
+            });
+          } catch (_) {}
+        }
+      }
+    });
+}
+
+function forwardToOffscreen(msg) {
+  if (offscreenPort) {
+    try {
+      offscreenPort.postMessage(msg);
+      return;
+    } catch (_) {
+      offscreenPort = null;
+    }
+  }
+  if (pendingToOffscreen.length >= MAX_PENDING_MESSAGES) {
+    const dropped = pendingToOffscreen.shift();
+    const droppedClient = clientPorts.get(dropped.clientId);
+    if (droppedClient && dropped.reqId !== undefined) {
+      try {
+        droppedClient.postMessage({
+          type: "ENGINE_RESPONSE",
+          reqId: dropped.reqId,
+          ok: false,
+          error: "Engine hub queue overflow",
+        });
+      } catch (_) {}
+    }
+  }
+  pendingToOffscreen.push(msg);
+  requestOffscreenReconnect();
+}
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === OFFSCREEN_PORT_NAME) {
+    offscreenPort = port;
+    port.onMessage.addListener((message) => {
+      if (!message || typeof message !== "object") return;
+      if (message.type === "OFFSCREEN_READY" || message.type === "PONG") {
+        flushPendingToOffscreen();
+        return;
+      }
+      if (message.type === "ENGINE_RESPONSE" && message.clientId) {
+        const client = clientPorts.get(message.clientId);
+        if (!client) return;
+        try {
+          client.postMessage({
+            type: "ENGINE_RESPONSE",
+            reqId: message.reqId,
+            ok: message.ok,
+            data: message.data,
+            error: message.error,
+          });
+        } catch (_) {
+          clientPorts.delete(message.clientId);
+        }
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      if (offscreenPort === port) {
+        offscreenPort = null;
+      }
+    });
+    flushPendingToOffscreen();
+    return;
+  }
+
+  if (port.name === CLIENT_PORT_NAME) {
+    const tabId = port.sender && port.sender.tab ? port.sender.tab.id : null;
+    const clientId = `tab-${tabId ?? "ext"}-${nextClientSeq++}`;
+    clientPorts.set(clientId, port);
+
+    port.onMessage.addListener((message) => {
+      if (!message || typeof message !== "object") return;
+      if (message.type === "PING") {
+        try {
+          port.postMessage({ type: "PONG", offscreenConnected: Boolean(offscreenPort) });
+        } catch (_) {}
+        return;
+      }
+      forwardToOffscreen({
+        ...message,
+        clientId,
+        tabId,
+      });
+    });
+
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      clientPorts.delete(clientId);
+      if (offscreenPort) {
+        try {
+          offscreenPort.postMessage({
+            type: "CLIENT_DISCONNECTED",
+            clientId,
+            tabId,
+          });
+        } catch (_) {}
+      }
+    });
+
+    // Do NOT force-create WASM workers here; only ensure the lightweight offscreen
+    // host is ready when an actual engine command arrives or explicitly requested.
+    try {
+      port.postMessage({
+        type: "PORT_READY",
+        clientId,
+        offscreenConnected: Boolean(offscreenPort),
+      });
+    } catch (_) {}
+  }
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!sender.tab || !sender.tab.id) return;
   const tabId = sender.tab.id;

@@ -698,14 +698,17 @@ const coachs = [
 const coachAssetCache = Object.create(null);
 async function getCoachCmd(coach) {
   if (!coach.asset) return "";
-  let pending = coachAssetCache[coach.asset];
+  const resolvedAsset = coach.asset.startsWith("coach-assets/")
+    ? `scripts/${coach.asset}`
+    : coach.asset;
+  let pending = coachAssetCache[resolvedAsset];
   if (!pending) {
-    pending = fetch(chrome.runtime.getURL(coach.asset)).then((r) => {
+    pending = fetch(chrome.runtime.getURL(resolvedAsset)).then((r) => {
       if (!r.ok) throw new Error(`coach asset HTTP ${r.status}`);
       return r.text();
     });
-    pending.catch(() => delete coachAssetCache[coach.asset]);
-    coachAssetCache[coach.asset] = pending;
+    pending.catch(() => delete coachAssetCache[resolvedAsset]);
+    coachAssetCache[resolvedAsset] = pending;
   }
   return `${coach.prefix} ${await pending}`;
 }
@@ -965,7 +968,7 @@ function getMoveFromFEN(fenBefore, fenAfter) {
 function placeSVGOnBoard(side, square, svgCode) {
   const board =
     document.querySelector("wc-chess-board") ||
-    document.querySelector("cg-board").parentElement;
+    document.querySelector("cg-board")?.parentElement;
 
   if (!board) {
     console.log("no board");
@@ -1240,7 +1243,9 @@ chrome.storage.local.get(["chessConfig"], (result) => {
     config = { ...config, ...result.chessConfig };
   }
 
-  if (config.coach < 988) {
+  if (typeof syncCoachInstance === "function") {
+    syncCoachInstance();
+  } else if (config.coach < 988 || config.moveClassification) {
     coach = new CoachEngine();
   }
 

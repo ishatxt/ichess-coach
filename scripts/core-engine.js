@@ -349,7 +349,7 @@ function toggleCoachMenu() {
   themeToggle.innerHTML = config.menuTheme === "light" ? "\u263E" : "\u2600";
   themeToggle.onclick = () => {
     config.menuTheme = config.menuTheme === "dark" ? "light" : "dark";
-    chrome.storage.local.set({ config });
+    chrome.storage.local.set({ chessConfig: config });
     overlay.classList.toggle("light-mode", config.menuTheme === "light");
     themeToggle.innerHTML = config.menuTheme === "light" ? "\u263E" : "\u2600";
   };
@@ -754,25 +754,161 @@ function toggleCoachMenu() {
   document.body.appendChild(overlay);
 }
 
-// ─── Engine Workers & Classes ──────────────────────────────────────────────
-    async function createWorkerKomodo() {
-      const url = `${chrome.runtime.getURL("engine/komodo.js")}`;
-      const blob = new Blob([`importScripts("${url}");`], {
-        type: "application/javascript",
-      });
-      const blobUrl = URL.createObjectURL(blob);
+// ─── Offscreen Engine Hub Port Client (auto-reconnecting) ──────────────────
+    const IchessEngineHub = (() => {
+      const PORT_NAME = "ichess-client";
+      const RECONNECT_BASE_MS = 150;
+      const RECONNECT_MAX_MS = 3000;
+      const REQUEST_TIMEOUT_MS = 50000;
 
-      return new Worker(blobUrl);
-    }
+      let port = null;
+      let reconnectTimer = null;
+      let reconnectAttempts = 0;
+      let nextReqId = 1;
+      let contextInvalidated = false;
+      const pending = new Map(); // reqId -> { resolve, reject, timeoutId, type }
+      const reconnectListeners = new Set();
 
-    async function createWorkerTorch() {
-      const url = `${chrome.runtime.getURL("engine/torch.js")}`;
-      const blob = new Blob([`importScripts("${url}");`], {
-        type: "application/javascript",
-      });
-      const blobUrl = URL.createObjectURL(blob);
-      return new Worker(blobUrl);
-    }
+      function isContextValid() {
+        if (contextInvalidated) return false;
+        try {
+          return Boolean(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id);
+        } catch (_) {
+          contextInvalidated = true;
+          return false;
+        }
+      }
+
+      function rejectAllPending(reason) {
+        for (const [reqId, entry] of pending.entries()) {
+          clearTimeout(entry.timeoutId);
+          pending.delete(reqId);
+          entry.reject(new Error(reason));
+        }
+      }
+
+      function onPortMessage(message) {
+        if (!message || typeof message !== "object") return;
+        if (message.type === "PORT_READY" || message.type === "PONG") {
+          return;
+        }
+        if (message.type === "ENGINE_RESPONSE" && message.reqId !== undefined) {
+          const entry = pending.get(message.reqId);
+          if (!entry) return;
+          clearTimeout(entry.timeoutId);
+          pending.delete(message.reqId);
+          if (message.ok) {
+            entry.resolve(message.data);
+          } else {
+            entry.reject(new Error(message.error || "Engine hub request failed"));
+          }
+        }
+      }
+
+      function scheduleReconnect() {
+        if (reconnectTimer || !isContextValid()) return;
+        const delay = Math.min(
+          RECONNECT_MAX_MS,
+          RECONNECT_BASE_MS * Math.pow(2, reconnectAttempts),
+        );
+        reconnectAttempts += 1;
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          ensurePort(true);
+        }, delay);
+      }
+
+      function onPortDisconnect() {
+        const lastErr =
+          typeof chrome !== "undefined" && chrome.runtime
+            ? chrome.runtime.lastError
+            : null;
+        if (lastErr && String(lastErr.message).includes("Extension context invalidated")) {
+          contextInvalidated = true;
+        }
+        if (port) {
+          try {
+            port.onMessage.removeListener(onPortMessage);
+            port.onDisconnect.removeListener(onPortDisconnect);
+          } catch (_) {}
+          port = null;
+        }
+        rejectAllPending("Engine hub disconnected");
+        scheduleReconnect();
+      }
+
+      function ensurePort(isReconnect = false) {
+        if (port) return port;
+        if (!isContextValid()) return null;
+        try {
+          const nextPort = chrome.runtime.connect({ name: PORT_NAME });
+          port = nextPort;
+          reconnectAttempts = 0;
+          nextPort.onMessage.addListener(onPortMessage);
+          nextPort.onDisconnect.addListener(onPortDisconnect);
+          if (isReconnect) {
+            for (const fn of reconnectListeners) {
+              try {
+                fn();
+              } catch (_) {}
+            }
+          }
+          return nextPort;
+        } catch (err) {
+          if (err && String(err.message).includes("Extension context invalidated")) {
+            contextInvalidated = true;
+            return null;
+          }
+          scheduleReconnect();
+          return null;
+        }
+      }
+
+      function send(type, payload = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+        return new Promise((resolve, reject) => {
+          if (!isContextValid()) {
+            reject(new Error("Extension context invalidated"));
+            return;
+          }
+          const activePort = ensurePort(false);
+          if (!activePort) {
+            reject(new Error("Engine hub port unavailable"));
+            return;
+          }
+          const reqId = nextReqId++;
+          const timeoutId = setTimeout(() => {
+            if (!pending.has(reqId)) return;
+            pending.delete(reqId);
+            reject(new Error(`Engine hub request timed out (${type})`));
+          }, timeoutMs);
+          pending.set(reqId, { resolve, reject, timeoutId, type });
+          try {
+            activePort.postMessage({ type, reqId, payload });
+          } catch (err) {
+            clearTimeout(timeoutId);
+            pending.delete(reqId);
+            onPortDisconnect();
+            reject(err);
+          }
+        });
+      }
+
+      function onReconnect(fn) {
+        if (typeof fn === "function") reconnectListeners.add(fn);
+        return () => reconnectListeners.delete(fn);
+      }
+
+      function getStatus() {
+        return send("ENGINE_STATUS", {}, 5000);
+      }
+
+      // Connect lightweight control port without spawning either WASM worker.
+      if (isContextValid()) {
+        ensurePort(false);
+      }
+
+      return { send, onReconnect, getStatus, isContextValid };
+    })();
 
     class komodo {
       constructor({
@@ -789,40 +925,59 @@ function toggleCoachMenu() {
         this.threads = threads;
         this.hash = hash;
         this.personality = personality;
-        this.ready = this.init();
+        this.activated = false;
+        this.ready = Promise.resolve();
+        IchessEngineHub.onReconnect(() => {
+          if (this.activated) {
+            IchessEngineHub.send("KOMODO_CONFIG", {
+              config: this.getConfigPayload(),
+            }).catch(() => {});
+          }
+        });
+      }
+
+      getConfigPayload() {
+        return {
+          elo: this.elo,
+          depth: this.depth,
+          multipv: this.multipv,
+          personality: this.personality,
+        };
       }
 
       async init() {
-        this.worker = await createWorkerKomodo();
-        this.worker.postMessage("uci");
-        this.setOptions();
+        this.activated = true;
+        this.ready = IchessEngineHub.send("KOMODO_INIT", {
+          config: this.getConfigPayload(),
+        });
+        return this.ready;
+      }
+
+      stop() {
+        if (!this.activated) return Promise.resolve({ stopped: false });
+        return IchessEngineHub.send("KOMODO_STOP", {}, 5000).catch(() => ({ stopped: false }));
       }
 
       hardStop() {
-        if (this.worker) {
-          this.worker.terminate();
-          this.worker = null;
-        }
+        this.activated = false;
+        return IchessEngineHub.send("KOMODO_STOP", {}, 5000).catch(() => ({ stopped: false }));
       }
+
       quit() {
-        this.hardStop();
-        this.worker.postMessage("quit");
+        this.activated = false;
+        return IchessEngineHub.send("KOMODO_TERMINATE", {}, 5000).catch(() => null);
       }
 
       async restartWorker() {
-        this.hardStop();
-        this.worker = await createWorkerKomodo();
-        this.worker.postMessage("uci");
-        this.setOptions();
+        await this.quit();
+        return this.init();
       }
 
       setOptions() {
-        this.worker.postMessage(
-          `setoption name Personality value ${this.personality}`,
-        );
-        this.worker.postMessage("setoption name UCI LimitStrength value true");
-        this.worker.postMessage(`setoption name UCI Elo value ${this.elo}`);
-        this.worker.postMessage(`setoption name MultiPV value ${this.multipv}`);
+        if (!this.activated) return;
+        IchessEngineHub.send("KOMODO_CONFIG", {
+          config: this.getConfigPayload(),
+        }).catch(() => {});
       }
 
       updateConfig(lines, depth, style, elo) {
@@ -830,133 +985,49 @@ function toggleCoachMenu() {
         this.elo = elo;
         this.personality = style;
         this.multipv = lines;
-        this.worker.postMessage(
-          `setoption name Personality value ${this.personality}`,
-        );
-        this.worker.postMessage(`setoption name UCI Elo value ${this.elo}`);
-        this.worker.postMessage(`setoption name MultiPV value ${this.multipv}`);
+        // Strict lazy-load: never boot Komodo WASM just because a setting changed.
+        if (this.activated) {
+          this.setOptions();
+        }
       }
 
       async getMovesByFen(fen, side) {
-        this.worker.postMessage(
-          `setoption name Personality value ${this.personality}`,
-        );
-        this.worker.postMessage(`setoption name UCI Elo value ${config.elo}`);
-        this.worker.postMessage(`setoption name MultiPV value ${this.multipv}`);
-
-        const results = [];
-        const seenMoves = new Set();
-        const infoLines = [];
-        let lastDepth = 0;
-        const sideToMove = fen.split(" ")[1];
-
-        return new Promise((resolve) => {
-          const onMessage = (event) => {
-            const line = event.data;
-            if (debugEngine) {
-              console.log(line);
-            }
-            if (typeof line !== "string") return;
-
-            if (line.startsWith("bestmove")) {
-              const parts = line.split(" ");
-
-              if (line.split("ponder")[1] === " ") {
-                const from = line.split(" ")[1].slice(0, 2);
-                const to = line.split(" ")[1].slice(2);
-                results.push({
-                  from: from,
-                  to: to,
-                  eval: "book",
-                  fen: fen,
-                  side: side,
-                });
-
-                this.worker.removeEventListener("message", onMessage);
-                resolve(results);
-                return;
-              }
-            }
-
-            if (line.startsWith("info")) {
-              infoLines.push(line);
-
-              const parts = line.split(" ");
-              const depthIndex = parts.indexOf("depth");
-              if (depthIndex !== -1 && depthIndex + 1 < parts.length) {
-                const d = parseInt(parts[depthIndex + 1], 10);
-                if (!isNaN(d)) lastDepth = d;
-              }
-              return;
-            }
-
-            if (line.startsWith("bestmove")) {
-              this.worker.removeEventListener("message", onMessage);
-
-              for (const infoLine of infoLines) {
-                if (!infoLine.includes("multipv") || !infoLine.includes(" pv "))
-                  continue;
-                if (!infoLine.includes(`depth ${lastDepth} `)) continue;
-
-                const parts = infoLine.split(" ");
-
-                const mpvIndex = parts.indexOf("multipv");
-                const mpv = mpvIndex !== -1 ? parseInt(parts[mpvIndex + 1], 10) : 1;
-                if (mpv > this.multipv) continue;
-
-                let evalScore = null;
-                const scoreIndex = parts.indexOf("score");
-                if (scoreIndex !== -1 && scoreIndex + 2 < parts.length) {
-                  const type = parts[scoreIndex + 1];
-                  let value = parseInt(parts[scoreIndex + 2], 10);
-
-                  if (!isNaN(value)) {
-                    if (sideToMove === "b") value = -value;
-
-                    if (type === "cp") {
-                      const v = (value / 100).toFixed(2);
-                      evalScore = value >= 0 ? `+${v}` : `${v}`;
-                    } else if (type === "mate") {
-                      evalScore = `#${value}`;
-                    }
-                  }
-                }
-
-                const pvIndex = parts.indexOf("pv");
-                if (pvIndex !== -1 && pvIndex + 1 < parts.length) {
-                  const move = parts[pvIndex + 1];
-                  if (move.length >= 4 && !seenMoves.has(move)) {
-                    results.push({
-                      from: move.slice(0, 2),
-                      to: move.slice(2, 4),
-                      eval: evalScore,
-                      fen: fen,
-                      side: side,
-                    });
-                    seenMoves.add(move);
-                  }
-                }
-              }
-
-              resolve(results);
-            }
-          };
-
-          this.worker.addEventListener("message", onMessage);
-
-          this.worker.postMessage(`stop`);
-          this.worker.postMessage(`position fen ${fen}`);
-          this.worker.postMessage(`go depth ${this.depth}`);
-        });
+        this.activated = true;
+        try {
+          const response = await IchessEngineHub.send("KOMODO_EVAL", {
+            fen,
+            side,
+            config: {
+              elo: config.elo ?? this.elo,
+              depth: this.depth,
+              multipv: this.multipv,
+              personality: this.personality,
+            },
+          });
+          if (debugEngine) {
+            console.log("[iChess Komodo]", response);
+          }
+          if (!response || response.superseded) return [];
+          return Array.isArray(response.moves) ? response.moves : [];
+        } catch (err) {
+          if (debugEngine) {
+            console.warn("[iChess Komodo] eval error:", err && err.message);
+          }
+          return [];
+        }
       }
     }
 
-    // Lazily booted Komodo wrapper: the WASM worker (2 threads / 128 MB
-    // hash) only starts on first real use instead of every page load.
+    // Lazily constructed Komodo client backed by the persistent offscreen hub.
+    // Does not spawn komodo.wasm until getMovesByFen() or init() is called.
     const engine = new Proxy(
       {},
       {
         get(target, prop) {
+          if (prop === "updateConfig" && !target._instance) {
+            // Avoid even creating the wrapper until needed.
+            return () => {};
+          }
           if (!target._instance) {
             target._instance = new komodo({
               elo: config.elo,
@@ -1397,58 +1468,57 @@ function toggleCoachMenu() {
       return { update };
     }
 
-// ─── Coach Engine ─────────────────────────────────────────────────────────
+// ─── Coach Engine (lazy offscreen hub client) ─────────────────────────────
+    function resolveCoachEntry(coachId) {
+      if (coachId !== undefined && coachId !== null && coachId < 988 && coachs[coachId]) {
+        return coachs[coachId];
+      }
+      // If Move Classification is enabled without a chosen coach, use standard David
+      // solely for classification data without spawning Torch when neither is enabled.
+      if (config.moveClassification && coachs[0]) {
+        return coachs[0];
+      }
+      return null;
+    }
+
     class CoachEngine {
       constructor() {
-        this.worker = null;
-        this.ready = this.init();
+        this.activated = false;
+        this.ready = Promise.resolve();
       }
 
       async init() {
-        this.worker = await createWorkerTorch();
-        this.setup();
+        const entry = resolveCoachEntry(config.coach);
+        if (!entry) return;
+        this.activated = true;
+        this.ready = IchessEngineHub.send("TORCH_INIT", {
+          coachMeta: {
+            lang: entry.lang,
+            link: entry.link,
+            prefix: entry.prefix,
+            asset: entry.asset,
+          },
+          depth2: config.depth2,
+        });
+        return this.ready;
       }
 
       hardStop() {
-        if (this.worker) {
-          this.worker.terminate();
-          this.worker = null;
-        }
+        this.activated = false;
       }
 
       async restartWorker() {
-        this.hardStop();
-        this.worker = await createWorkerTorch();
-        this.setup();
+        this.activated = false;
+        await IchessEngineHub.send("TORCH_TERMINATE", {}, 5000).catch(() => null);
+        return this.init();
       }
 
-      send(cmd) {
-        if (this.worker) {
-          this.worker.postMessage(cmd);
-        }
+      send() {
+        // Legacy no-op: commands are now routed through the offscreen hub.
       }
 
       async setup() {
-        // default setting for analysis
-        this.send("setoption name UseDeclarativePositionCommand value true");
-        this.send("setoption name BlackElo value 3200");
-        this.send("setoption name WhiteElo value 3200");
-        this.send("setoption name HandleContinuations value true");
-        this.send(
-          `setoption name HandleContinuationsDepth value ${config.depth2}`,
-        );
-        this.send("setoption name UserColor value white");
-        this.send("setoption name BotChatPrioritizePlayerMove value true");
-        this.send("setoption name SerializeSpeechDetails value true");
-        this.send("setoption name AllowBoardEventsWithoutSpeech value true");
-        this.send("setoption name ServeCommandV2 value true");
-        this.send("setoption name SpeechV3 value true");
-        this.send("setoption name ClassificationV3 value true");
-        this.send("setoption name UCI_Chess960 value false");
-        this.send("setoption name UseRatingRanges value true");
-        this.send(`setoption name Language value ${coachs[config.coach].lang}`);
-        this.send(await getCoachCmd(coachs[config.coach]));
-        this.send(`setoption name Language value ${coachs[config.coach].lang}`);
+        return this.init();
       }
 
       async getChat(
@@ -1457,88 +1527,65 @@ function toggleCoachMenu() {
         whiteElo = 3200,
         blackElo = 3200,
       ) {
-        if (config.coach === 999) return null;
+        const entry = resolveCoachEntry(config.coach);
+        if (!entry || !movesString) return null;
 
-        await this.ready;
-        if (!this.worker) throw new Error("Engine non initialisé");
-
-        return new Promise((resolve) => {
-          const onMessage = (e) => {
-            let raw = e.data;
-            let cleanRaw = raw;
-
-            if (typeof cleanRaw === "string" && cleanRaw.startsWith("json ")) {
-              cleanRaw = cleanRaw.slice(5).trim();
-            } else if (
-              typeof cleanRaw === "string" &&
-              cleanRaw.includes("ABORD")
-            ) {
-              alert("crash");
-            }
-
-            try {
-              const data = JSON.parse(cleanRaw);
-              const last = data?.positions?.[data.positions.length - 1];
-              const whiteAccuracy = data?.CAPS.white.all;
-              const blackAccuracy = data?.CAPS.black.all;
-              const blackElo = data?.reportCard.black.effectiveElo;
-              const whiteElo = data?.reportCard.white.effectiveElo;
-              stat_0_white = data?.tallies?.white;
-              stat_0_black = data?.tallies?.black;
-
-              if (!last) return;
-
-              const classificationName = last.classificationName;
-              const fen = last.fen;
-              const audioUrlHash = last?.playedMove?.speech?.[0]?.audioUrlHash;
-              const sentence = last?.playedMove?.speech?.[0]?.sentence?.[0] || "";
-              const moveLan = last?.playedMove?.moveLan;
-              if (!audioUrlHash) {
-                this.worker.removeEventListener("message", onMessage);
-                resolve({ classificationName, fen, urlAudio: null, sentence, moveLan, whiteAccuracy, whiteElo, blackAccuracy, blackElo });
-                return;
-              }
-
-              const urlAudio = `${coachs[config.coach].link}${audioUrlHash}.mp3`;
-
-              this.worker.removeEventListener("message", onMessage);
-
-              resolve({
-                classificationName,
-                fen,
-                urlAudio,
-                sentence,
-                moveLan,
-                whiteAccuracy,
-                whiteElo,
-                blackAccuracy,
-                blackElo,
-              });
-            } catch (err) {}
+        this.activated = true;
+        try {
+          const result = await IchessEngineHub.send("TORCH_ANALYZE", {
+            movesString,
+            side,
+            whiteElo: whiteElo || 3200,
+            blackElo: blackElo || 3200,
+            depth2: config.depth2,
+            coachMeta: {
+              lang: entry.lang,
+              link: entry.link,
+              prefix: entry.prefix,
+              asset: entry.asset,
+            },
+          });
+          if (!result || result.superseded) return null;
+          if (result.talliesWhite) stat_0_white = result.talliesWhite;
+          if (result.talliesBlack) stat_0_black = result.talliesBlack;
+          return {
+            classificationName: result.classificationName,
+            fen: result.fen,
+            urlAudio: result.urlAudio || null,
+            sentence: result.sentence || "",
+            moveLan: result.moveLan || "",
+            whiteAccuracy: result.whiteAccuracy,
+            whiteElo: result.whiteElo,
+            blackAccuracy: result.blackAccuracy,
+            blackElo: result.blackElo,
           };
-
-          this.worker.addEventListener("message", onMessage);
-
-          this.send(`setoption name UserColor value ${side}`);
-          this.send(
-            `setoption name HandleContinuationsDepth value ${config.depth2}`,
-          );
-          this.send(`setoption name BlackElo value ${blackElo}`);
-          this.send(`setoption name WhiteElo value ${whiteElo}`);
-
-          this.send(movesString);
-          this.send("fetch analysis");
-        });
+        } catch (err) {
+          if (debugEngine) {
+            console.warn("[iChess Torch] analyze error:", err && err.message);
+          }
+          return null;
+        }
       }
     }
 
-// ─── Coach Initialization ─────────────────────────────────────────────────
+// ─── Coach Initialization (strictly lazy; torch.wasm loads on demand) ──────
     let coach = null;
 
-    if (config.coach < 988) {
-      coach = new CoachEngine();
+    function syncCoachInstance() {
+      const needed =
+        (config.coach !== undefined && config.coach < 988) ||
+        Boolean(config.moveClassification);
+      if (needed && !coach) {
+        coach = new CoachEngine();
+      } else if (!needed && coach) {
+        coach.hardStop();
+        coach = null;
+      }
     }
 
     function onCoachChanged(newCoach) {
-      location.reload(true);
+      config.coach = newCoach;
+      syncCoachInstance();
+      // Do not reload the page or eagerly boot Torch; the next move will load
+      // the selected coach asset inside the persistent offscreen worker.
     }
