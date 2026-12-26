@@ -651,6 +651,7 @@
         return {
           moves,
           cacheHit: Boolean(dRes.cacheHit),
+          isForced: Boolean(dRes.isForced),
           backend: "daemon",
           engineName: dRes.engineName,
           depth: dRes.depth,

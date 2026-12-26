@@ -1,8 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -21,6 +21,8 @@ use crate::protocol::{
 
 const UCI_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const STOP_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
+const EVAL_UPDATE_THROTTLE: Duration = Duration::from_millis(65);
+const MAX_RESTART_ATTEMPTS: u32 = 3;
 const DEFAULT_DEPTH: u32 = 16;
 const DEFAULT_MULTIPV: u8 = 3;
 
@@ -105,6 +107,8 @@ pub struct EngineHandle {
 
 impl EngineHandle {
     pub async fn spawn(settings: EngineSettings, cache: ZobristCache) -> Result<Self> {
+        let restart_settings = settings.clone();
+        let restart_cache = cache.clone();
         let mut runner = UciRunner::start(settings, cache.clone()).await?;
         let snapshot = runner.info_snapshot();
 
@@ -138,8 +142,17 @@ impl EngineHandle {
                             .await
                         {
                             warn!("Failed to apply UCI configuration: {err}");
+                            if is_engine_crash_error(&err) {
+                                if let Some(restarted) =
+                                    restart_runner(&restart_settings, &restart_cache, &actor_info)
+                                        .await
+                                {
+                                    runner = restarted;
+                                }
+                            }
+                        } else {
+                            *actor_info.lock().await = runner.info_snapshot();
                         }
-                        *actor_info.lock().await = runner.info_snapshot();
                     }
                     EngineCommand::Analyze {
                         conn_id,
@@ -189,6 +202,14 @@ impl EngineHandle {
                                     err.to_string(),
                                 ))
                                 .await;
+                            if is_engine_crash_error(&err) {
+                                if let Some(restarted) =
+                                    restart_runner(&restart_settings, &restart_cache, &actor_info)
+                                        .await
+                                {
+                                    runner = restarted;
+                                }
+                            }
                         }
                     }
                     EngineCommand::BatchAnalyze {
@@ -235,6 +256,14 @@ impl EngineHandle {
                                     err.to_string(),
                                 ))
                                 .await;
+                            if is_engine_crash_error(&err) {
+                                if let Some(restarted) =
+                                    restart_runner(&restart_settings, &restart_cache, &actor_info)
+                                        .await
+                                {
+                                    runner = restarted;
+                                }
+                            }
                         }
                     }
                     EngineCommand::Shutdown => {
@@ -667,6 +696,28 @@ impl UciRunner {
         let cache_key =
             ZobristCache::build_key(zobrist, depth, multipv, effective_elo, &effective_personality);
 
+        // Fast-path: return forced single-legal-move positions immediately without waking the engine.
+        if let Some(forced) = ZobristCache::forced_single_move(&pos) {
+            let moves =
+                uci_to_analyzed_move(&forced, "forced", None, None, &clean_fen, side)
+                    .into_iter()
+                    .collect();
+            let _ = reply_tx
+                .send(ServerMessage::BestMove {
+                    request_id,
+                    fen: clean_fen,
+                    best_move: Some(forced),
+                    ponder: None,
+                    moves,
+                    depth: 0,
+                    cache_hit: false,
+                    is_forced: true,
+                    elapsed_ms: started.elapsed().as_millis() as u64,
+                })
+                .await;
+            return Ok(());
+        }
+
         // Instant O(1) Zobrist transposition cache lookup.
         if let Some(hit) = self.cache.get(&cache_key) {
             let moves = hit
@@ -687,6 +738,7 @@ impl UciRunner {
                     moves,
                     depth: hit.depth,
                     cache_hit: true,
+                    is_forced: false,
                     elapsed_ms: started.elapsed().as_millis() as u64,
                 })
                 .await;
@@ -748,6 +800,7 @@ impl UciRunner {
                 moves: outcome.moves,
                 depth: outcome.max_depth,
                 cache_hit: false,
+                is_forced: false,
                 elapsed_ms: started.elapsed().as_millis() as u64,
             })
             .await;
@@ -769,27 +822,28 @@ impl UciRunner {
     ) -> Result<()> {
         let started = Instant::now();
         let total = positions.len();
-        let mut completed = 0usize;
-        let mut cache_hits = 0usize;
-        let mut skipped = 0usize;
-        let mut cancelled = false;
+        let completed = Arc::new(AtomicUsize::new(0));
+        let cache_hits = Arc::new(AtomicUsize::new(0));
+        let skipped = Arc::new(AtomicUsize::new(0));
+        let cancelled = Arc::new(AtomicBool::new(false));
 
         // Mark current cancellation generation before entering the batch loop.
         let _ = *cancel_rx.borrow_and_update();
 
+        // Pre-filter invalid, book, forced, and Zobrist-cached positions in < 1 ms.
+        let mut pending: VecDeque<(BatchPosition, String, bool, u64)> = VecDeque::new();
         for item in positions {
             if cancel_rx.has_changed().unwrap_or(false) {
-                cancelled = true;
+                cancelled.store(true, Ordering::SeqCst);
                 break;
             }
 
             let clean_fen = sanitize_uci_value(&item.fen, 200);
-            let parsed = ZobristCache::parse_and_hash(&clean_fen);
-            let (pos, zobrist) = match parsed {
+            let (pos, zobrist) = match ZobristCache::parse_and_hash(&clean_fen) {
                 Ok(pair) => pair,
                 Err(err) => {
-                    skipped += 1;
-                    completed += 1;
+                    skipped.fetch_add(1, Ordering::SeqCst);
+                    completed.fetch_add(1, Ordering::SeqCst);
                     let _ = reply_tx
                         .send(ServerMessage::BatchResult {
                             request_id,
@@ -799,6 +853,7 @@ impl UciRunner {
                             moves: vec![],
                             depth: 0,
                             cache_hit: false,
+                            is_forced: false,
                             skipped: true,
                             skip_reason: Some(err.to_string()),
                         })
@@ -808,8 +863,8 @@ impl UciRunner {
             };
 
             if skip_book && ZobristCache::is_opening_book_position(zobrist) {
-                skipped += 1;
-                completed += 1;
+                skipped.fetch_add(1, Ordering::SeqCst);
+                completed.fetch_add(1, Ordering::SeqCst);
                 let _ = reply_tx
                     .send(ServerMessage::BatchResult {
                         request_id,
@@ -819,6 +874,7 @@ impl UciRunner {
                         moves: vec![],
                         depth: 0,
                         cache_hit: false,
+                        is_forced: false,
                         skipped: true,
                         skip_reason: Some("opening_book".to_string()),
                     })
@@ -831,9 +887,10 @@ impl UciRunner {
                 .clone()
                 .or_else(|| ZobristCache::forced_single_move(&pos))
             {
-                skipped += 1;
-                completed += 1;
-                let forced_move = uci_to_analyzed_move(&forced, "forced", None, None, &clean_fen, None);
+                skipped.fetch_add(1, Ordering::SeqCst);
+                completed.fetch_add(1, Ordering::SeqCst);
+                let forced_move =
+                    uci_to_analyzed_move(&forced, "forced", None, None, &clean_fen, None);
                 let _ = reply_tx
                     .send(ServerMessage::BatchResult {
                         request_id,
@@ -843,6 +900,7 @@ impl UciRunner {
                         moves: forced_move.into_iter().collect(),
                         depth: 0,
                         cache_hit: false,
+                        is_forced: true,
                         skipped: true,
                         skip_reason: Some("forced_move".to_string()),
                     })
@@ -853,8 +911,8 @@ impl UciRunner {
             let cache_key =
                 ZobristCache::build_key(zobrist, depth, multipv, self.elo, &self.personality);
             if let Some(hit) = self.cache.get(&cache_key) {
-                cache_hits += 1;
-                completed += 1;
+                cache_hits.fetch_add(1, Ordering::SeqCst);
+                completed.fetch_add(1, Ordering::SeqCst);
                 let _ = reply_tx
                     .send(ServerMessage::BatchResult {
                         request_id,
@@ -864,6 +922,7 @@ impl UciRunner {
                         moves: hit.moves,
                         depth: hit.depth,
                         cache_hit: true,
+                        is_forced: false,
                         skipped: false,
                         skip_reason: None,
                     })
@@ -872,62 +931,231 @@ impl UciRunner {
             }
 
             let white_to_move = ZobristCache::is_white_to_move(&pos);
-            let outcome = self
-                .execute_search(
-                    request_id,
-                    &clean_fen,
-                    white_to_move,
-                    depth,
+            pending.push_back((item, clean_fen, white_to_move, zobrist));
+        }
+
+        // Bounded parallel pool (2-4 native engine workers dividing available threads).
+        if !cancelled.load(Ordering::SeqCst) && !pending.is_empty() {
+            let use_parallel = pending.len() >= 4 && self.threads >= 2;
+            let pool_size = if use_parallel {
+                (self.threads / 2).clamp(2, 4) as usize
+            } else {
+                1
+            };
+
+            let mut spawned_workers: Vec<UciRunner> = Vec::new();
+            if pool_size > 1 {
+                let threads_per_worker = (self.threads / pool_size as u32).max(1);
+                let hash_per_worker = (self.hash_mb / pool_size as u32).max(16);
+                let worker_settings = EngineSettings {
+                    engine_path: self.engine_path.clone(),
+                    threads: threads_per_worker,
+                    hash_mb: hash_per_worker,
                     multipv,
-                    movetime_ms,
-                    None,
-                    false,
-                    cancel_rx,
-                    reply_tx,
-                )
-                .await?;
-
-            if outcome.cancelled {
-                cancelled = true;
-                break;
+                    elo: self.elo,
+                    personality: self.personality.clone(),
+                };
+                for _ in 0..pool_size {
+                    match UciRunner::start(worker_settings.clone(), self.cache.clone()).await {
+                        Ok(w) => spawned_workers.push(w),
+                        Err(err) => {
+                            warn!("Could not spawn parallel batch worker: {err}");
+                            break;
+                        }
+                    }
+                }
             }
 
-            if outcome.best_move.is_some() || !outcome.moves.is_empty() {
-                self.cache.put(
-                    cache_key,
-                    CachedAnalysis {
-                        best_move: outcome.best_move.clone(),
-                        ponder: outcome.ponder.clone(),
-                        moves: outcome.moves.clone(),
-                        depth: outcome.max_depth.max(depth),
-                    },
-                );
-            }
-
-            completed += 1;
-            let _ = reply_tx
-                .send(ServerMessage::BatchResult {
+            if spawned_workers.len() >= 2 {
+                info!(
+                    "Running PGN batch {} with {} parallel native workers ({} plies queued)",
                     request_id,
-                    ply: item.ply,
-                    fen: clean_fen,
-                    best_move: outcome.best_move,
-                    moves: outcome.moves,
-                    depth: outcome.max_depth,
-                    cache_hit: false,
-                    skipped: false,
-                    skip_reason: None,
-                })
-                .await;
+                    spawned_workers.len(),
+                    pending.len()
+                );
+                let queue = Arc::new(Mutex::new(pending));
+                let mut handles = Vec::with_capacity(spawned_workers.len());
+                for mut worker in spawned_workers {
+                    let q = queue.clone();
+                    let cache = self.cache.clone();
+                    let tx = reply_tx.clone();
+                    let mut worker_cancel = cancel_rx.clone();
+                    let _ = *worker_cancel.borrow_and_update();
+                    let completed = completed.clone();
+                    let cache_hits = cache_hits.clone();
+                    let cancelled = cancelled.clone();
+                    let elo = self.elo;
+                    let personality = self.personality.clone();
+
+                    handles.push(tokio::spawn(async move {
+                        while !cancelled.load(Ordering::SeqCst) {
+                            if worker_cancel.has_changed().unwrap_or(false) {
+                                cancelled.store(true, Ordering::SeqCst);
+                                break;
+                            }
+                            let next = q.lock().await.pop_front();
+                            let Some((item, clean_fen, white_to_move, zobrist)) = next else {
+                                break;
+                            };
+
+                            let cache_key =
+                                ZobristCache::build_key(zobrist, depth, multipv, elo, &personality);
+                            if let Some(hit) = cache.get(&cache_key) {
+                                cache_hits.fetch_add(1, Ordering::SeqCst);
+                                completed.fetch_add(1, Ordering::SeqCst);
+                                let _ = tx
+                                    .send(ServerMessage::BatchResult {
+                                        request_id,
+                                        ply: item.ply,
+                                        fen: clean_fen,
+                                        best_move: hit.best_move,
+                                        moves: hit.moves,
+                                        depth: hit.depth,
+                                        cache_hit: true,
+                                        is_forced: false,
+                                        skipped: false,
+                                        skip_reason: None,
+                                    })
+                                    .await;
+                                continue;
+                            }
+
+                            match worker
+                                .execute_search(
+                                    request_id,
+                                    &clean_fen,
+                                    white_to_move,
+                                    depth,
+                                    multipv,
+                                    movetime_ms,
+                                    None,
+                                    false,
+                                    &mut worker_cancel,
+                                    &tx,
+                                )
+                                .await
+                            {
+                                Ok(outcome) => {
+                                    if outcome.cancelled {
+                                        cancelled.store(true, Ordering::SeqCst);
+                                        break;
+                                    }
+                                    if outcome.best_move.is_some() || !outcome.moves.is_empty() {
+                                        cache.put(
+                                            cache_key,
+                                            CachedAnalysis {
+                                                best_move: outcome.best_move.clone(),
+                                                ponder: outcome.ponder.clone(),
+                                                moves: outcome.moves.clone(),
+                                                depth: outcome.max_depth.max(depth),
+                                            },
+                                        );
+                                    }
+                                    completed.fetch_add(1, Ordering::SeqCst);
+                                    let _ = tx
+                                        .send(ServerMessage::BatchResult {
+                                            request_id,
+                                            ply: item.ply,
+                                            fen: clean_fen,
+                                            best_move: outcome.best_move,
+                                            moves: outcome.moves,
+                                            depth: outcome.max_depth,
+                                            cache_hit: false,
+                                            is_forced: false,
+                                            skipped: false,
+                                            skip_reason: None,
+                                        })
+                                        .await;
+                                }
+                                Err(err) => {
+                                    warn!("Parallel batch worker error on ply {}: {err}", item.ply);
+                                    break;
+                                }
+                            }
+                        }
+                        worker.shutdown().await;
+                    }));
+                }
+
+                for h in handles {
+                    let _ = h.await;
+                }
+            } else {
+                // Clean up any single extra worker before falling back to the primary runner.
+                for mut extra in spawned_workers {
+                    extra.shutdown().await;
+                }
+                while let Some((item, clean_fen, white_to_move, zobrist)) = pending.pop_front() {
+                    if cancel_rx.has_changed().unwrap_or(false) {
+                        cancelled.store(true, Ordering::SeqCst);
+                        break;
+                    }
+                    let cache_key = ZobristCache::build_key(
+                        zobrist,
+                        depth,
+                        multipv,
+                        self.elo,
+                        &self.personality,
+                    );
+                    let outcome = self
+                        .execute_search(
+                            request_id,
+                            &clean_fen,
+                            white_to_move,
+                            depth,
+                            multipv,
+                            movetime_ms,
+                            None,
+                            false,
+                            cancel_rx,
+                            reply_tx,
+                        )
+                        .await?;
+
+                    if outcome.cancelled {
+                        cancelled.store(true, Ordering::SeqCst);
+                        break;
+                    }
+
+                    if outcome.best_move.is_some() || !outcome.moves.is_empty() {
+                        self.cache.put(
+                            cache_key,
+                            CachedAnalysis {
+                                best_move: outcome.best_move.clone(),
+                                ponder: outcome.ponder.clone(),
+                                moves: outcome.moves.clone(),
+                                depth: outcome.max_depth.max(depth),
+                            },
+                        );
+                    }
+
+                    completed.fetch_add(1, Ordering::SeqCst);
+                    let _ = reply_tx
+                        .send(ServerMessage::BatchResult {
+                            request_id,
+                            ply: item.ply,
+                            fen: clean_fen,
+                            best_move: outcome.best_move,
+                            moves: outcome.moves,
+                            depth: outcome.max_depth,
+                            cache_hit: false,
+                            is_forced: false,
+                            skipped: false,
+                            skip_reason: None,
+                        })
+                        .await;
+                }
+            }
         }
 
         let _ = reply_tx
             .send(ServerMessage::BatchComplete {
                 request_id,
                 total,
-                completed,
-                cache_hits,
-                skipped,
-                cancelled,
+                completed: completed.load(Ordering::SeqCst),
+                cache_hits: cache_hits.load(Ordering::SeqCst),
+                skipped: skipped.load(Ordering::SeqCst),
+                cancelled: cancelled.load(Ordering::SeqCst),
                 elapsed_ms: started.elapsed().as_millis() as u64,
             })
             .await;
@@ -964,6 +1192,8 @@ impl UciRunner {
         let mut best_move: Option<String> = None;
         let mut ponder: Option<String> = None;
         let mut cancelled = false;
+        let mut last_update_at = Instant::now() - EVAL_UPDATE_THROTTLE;
+        let mut last_streamed_depth = 0u32;
 
         loop {
             tokio::select! {
@@ -995,20 +1225,28 @@ impl UciRunner {
                                 best_by_mpv.insert(parsed.multipv, parsed.clone());
                             }
                             if stream_updates && !parsed.pv.is_empty() {
-                                let score_formatted = format_eval_white(parsed.score_cp, parsed.mate);
-                                let _ = reply_tx.try_send(ServerMessage::EvalUpdate {
-                                    request_id,
-                                    fen: clean_fen.to_string(),
-                                    depth: parsed.depth,
-                                    seldepth: parsed.seldepth,
-                                    multipv: parsed.multipv,
-                                    score_cp: parsed.score_cp,
-                                    mate: parsed.mate,
-                                    score_formatted,
-                                    pv: parsed.pv,
-                                    nodes: parsed.nodes,
-                                    nps: parsed.nps,
-                                });
+                                let should_emit = parsed.depth > last_streamed_depth
+                                    || last_update_at.elapsed() >= EVAL_UPDATE_THROTTLE;
+                                if should_emit {
+                                    last_update_at = Instant::now();
+                                    if parsed.depth > last_streamed_depth {
+                                        last_streamed_depth = parsed.depth;
+                                    }
+                                    let score_formatted = format_eval_white(parsed.score_cp, parsed.mate);
+                                    let _ = reply_tx.try_send(ServerMessage::EvalUpdate {
+                                        request_id,
+                                        fen: clean_fen.to_string(),
+                                        depth: parsed.depth,
+                                        seldepth: parsed.seldepth,
+                                        multipv: parsed.multipv,
+                                        score_cp: parsed.score_cp,
+                                        mate: parsed.mate,
+                                        score_formatted,
+                                        pv: parsed.pv,
+                                        nodes: parsed.nodes,
+                                        nps: parsed.nps,
+                                    });
+                                }
                             }
                         }
                     } else if line.starts_with("bestmove") {
@@ -1209,11 +1447,45 @@ fn uci_to_analyzed_move(
     })
 }
 
+fn is_engine_crash_error(err: &anyhow::Error) -> bool {
+    let msg = err.to_string().to_ascii_lowercase();
+    msg.contains("closed stdout")
+        || msg.contains("broken pipe")
+        || msg.contains("unexpectedly")
+        || msg.contains("exited before")
+        || msg.contains("os error 32")
+}
+
+async fn restart_runner(
+    settings: &EngineSettings,
+    cache: &ZobristCache,
+    info: &Arc<Mutex<EngineInfoSnapshot>>,
+) -> Option<UciRunner> {
+    {
+        let mut snap = info.lock().await;
+        snap.ready = false;
+    }
+    for attempt in 1..=MAX_RESTART_ATTEMPTS {
+        warn!("Attempting UCI engine restart ({attempt}/{MAX_RESTART_ATTEMPTS})...");
+        match UciRunner::start(settings.clone(), cache.clone()).await {
+            Ok(restarted) => {
+                *info.lock().await = restarted.info_snapshot();
+                return Some(restarted);
+            }
+            Err(err) => {
+                warn!("Restart attempt {attempt} failed: {err}");
+                tokio::time::sleep(Duration::from_millis(150 * u64::from(attempt))).await;
+            }
+        }
+    }
+    None
+}
+
 pub fn resolve_thread_count(requested: u32) -> u32 {
     if requested == 0 {
         std::thread::available_parallelism()
-            .map(|n| n.get() as u32)
-            .unwrap_or(4)
+            .map(|n| (n.get() as u32).saturating_sub(1).max(1))
+            .unwrap_or(1)
             .clamp(1, MAX_THREADS)
     } else {
         requested.clamp(1, MAX_THREADS)
@@ -1233,13 +1505,13 @@ pub fn discover_engine_binary(explicit: Option<PathBuf>) -> Result<PathBuf> {
 
     let candidates = [
         "stockfish",
+        "stockfish.exe",
         "komodo",
+        "komodo.exe",
         "komodo-dragon",
         "dragon",
-        "komodo-14",
-        "stockfish.exe",
-        "komodo.exe",
         "dragon.exe",
+        "komodo-14",
     ];
 
     if let Some(path_var) = env::var_os("PATH") {
@@ -1253,18 +1525,20 @@ pub fn discover_engine_binary(explicit: Option<PathBuf>) -> Result<PathBuf> {
         }
     }
 
-    // Check local directory as a final convenience fallback.
+    // Check ./engines/ and ./ as convenient local fallbacks.
     if let Ok(cwd) = env::current_dir() {
-        for name in &candidates {
-            let candidate = cwd.join(name);
-            if is_executable_file(&candidate) {
-                return Ok(candidate);
+        for local_dir in [cwd.join("engines"), cwd] {
+            for name in &candidates {
+                let candidate = local_dir.join(name);
+                if is_executable_file(&candidate) {
+                    return Ok(candidate);
+                }
             }
         }
     }
 
     bail!(
-        "No UCI chess engine found in PATH. Pass --engine /path/to/stockfish (or komodo)."
+        "No UCI chess engine found in PATH or ./engines/. Pass --engine /path/to/stockfish (or place stockfish/komodo inside ./engines/)."
     )
 }
 

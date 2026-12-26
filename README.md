@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="#installation">Install</a> ·
+  <a href="#optional-native-rust-accelerator">Native Accelerator</a> ·
   <a href="#coaches">Coaches</a> ·
   <a href="#settings">Settings</a> ·
   <a href="#pgn-analysis">PGN Analysis</a> ·
@@ -92,6 +93,26 @@ The first launch takes a few seconds while the ~41 MB of engine WASM is read fro
 Unpacked extensions can't update themselves. iChess shows a **NEW** toolbar badge and a
 one-time notification when a newer version exists; you then update your own copy and reload it.
 See [Updating iChess](#updating-ichess) for the steps.
+
+---
+
+## Optional Native Rust Accelerator
+
+Want multi-threaded native **Stockfish**, **Komodo**, or **Dragon** speed with AVX2/NEON SIMD and
+zero WASM startup overhead? The optional `daemon/` crate runs strictly on `127.0.0.1:27182` and
+validates `chrome-extension://` origins. If the daemon is stopped or crashes, iChess silently falls
+back to the bundled offscreen WASM engines without interrupting your game.
+
+```bash
+cd daemon
+cargo build --release
+./target/release/ichess-daemon --engine /path/to/stockfish
+```
+
+In the iChess menu (`=`), switch **Engine Backend** to **Auto** (default) or **Native**. Torch
+remains in charge of coach commentary, move classifications, and personality voice lines. See
+[`daemon/README.md`](daemon/README.md) for Windows commands, auto-discovery (`./engines/`), and CLI
+flags.
 
 ---
 
@@ -272,29 +293,25 @@ PGN never leaves your machine.
 
 ```
    Chess.com  ─┐
-   Lichess    ─┼─→  content scripts  ─→  WASM engines  ─→  DOM injection
-   WorldChess ─┘         │                  (Workers)          │
-                         │                                       │
-                    service worker  ←──── messaging ────────────┘
-                         │
-        ┌────────────────┼──────────────────┐
-   debugger API     offscreen audio      storage
-   (move capture)   (coach voice)        (settings)
+   Lichess    ─┼─→  Shadow DOM UI  ─→  service worker  ─→  offscreen hub (WASM)
+   WorldChess ─┘   (content scripts)   (MV3 messaging)       │    ├─ Komodo (lazy)
+                                                             │    ├─ Torch  (lazy)
+                                                             │    └─ Audio cache
+                                                             ↓
+                                                  optional Rust daemon
+                                                  ws://127.0.0.1:27182
 ```
 
-- **Move capture.** Chess.com exposes its game object, so the position is read directly. Lichess
-  and World Chess keep their state inside closures, so the service worker attaches the Chrome
-  debugger, finds the relevant handler in the site's own script, sets a breakpoint, and reads
-  the position off the paused frame. Replaying a move is done by dispatching synthetic mouse
-  events.
-- **Analysis.** Komodo and Torch run in Web Workers created from blob URLs. Komodo handles
-  MultiPV lines, evaluation, and the UCI strength/personality settings; Torch runs the coach
-  engine, which returns the classification, accuracy, rating, and the speech payload for each
-  move.
-- **Voice.** Audio clips are fetched from Chess.com's `text-and-audio` service and proxied
-  through the service worker as base64, because the board pages cannot fetch them directly.
-- **Rendering.** Everything is plain DOM. The UI is injected into the host page so it inherits
-  nothing from the site's framework.
+- **Move capture.** Zero-pause capture reads live board state in `world: "MAIN"` without attaching
+  `chrome.debugger` on Chess.com, Lichess, or World Chess.
+- **Analysis.** A single persistent MV3 offscreen document (`offscreen/`) lazily hosts Komodo and
+  Torch Web Workers with an LRU position cache. When the optional native Rust daemon is running,
+  Komodo evaluations and PGN batch analysis route over `ws://127.0.0.1:27182` with instant fallback
+  to WASM if offline.
+- **Voice.** Coach audio clips are fetched directly by the offscreen document from Chess.com's
+  `text-and-audio` service and cached with the Cache API (`ichess-audio-v1`).
+- **Rendering.** Extension controls render inside an isolated Shadow DOM root (`scripts/ui-shell.js`)
+  so host page CSS never interferes with iChess.
 
 ---
 

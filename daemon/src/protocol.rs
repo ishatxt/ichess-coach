@@ -152,6 +152,8 @@ pub enum ServerMessage {
         moves: Vec<AnalyzedMove>,
         depth: u32,
         cache_hit: bool,
+        #[serde(default)]
+        is_forced: bool,
         elapsed_ms: u64,
     },
     BatchResult {
@@ -164,6 +166,8 @@ pub enum ServerMessage {
         depth: u32,
         cache_hit: bool,
         skipped: bool,
+        #[serde(default)]
+        is_forced: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
         skip_reason: Option<String>,
     },

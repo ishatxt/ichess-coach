@@ -323,7 +323,7 @@
     title.textContent = "Parallel Analysis";
     const workerBadge = document.createElement("span");
     workerBadge.className = "ic-pool-badge";
-    workerBadge.textContent = `${poolSize} workers`;
+    workerBadge.textContent = "Engine: WASM Pool";
     title.appendChild(workerBadge);
     const closeBtn = document.createElement("button");
     closeBtn.className = "ic-pool-close";
@@ -458,8 +458,8 @@
           activeMode = "idle";
           runBtn.disabled = false;
           cancelBtn.disabled = true;
-          const label = outcome.engineName || "Native Engine";
-          workerBadge.textContent = label;
+          const label = outcome.engineName || "Stockfish";
+          workerBadge.textContent = `Engine: Native (${label})`;
           if (outcome.cancelled) {
             status.textContent = `Cancelled (${label}) at ${outcome.stats.completed} / ${outcome.stats.total} plies`;
           } else {
@@ -472,8 +472,10 @@
         } catch (_) {
           // Silent seamless fallback to WASM parallel worker pool.
           activeMode = "idle";
-          workerBadge.textContent = `${poolSize} workers`;
+          workerBadge.textContent = "Engine: WASM Pool";
         }
+      } else {
+        workerBadge.textContent = "Engine: WASM Pool";
       }
 
       if (typeof window.IchessWorkerPool !== "function") {

@@ -50,7 +50,7 @@ struct Args {
     hash_mb: u32,
 
     /// Maximum entries kept in the Zobrist-keyed LRU position cache.
-    #[arg(long, default_value_t = 4096)]
+    #[arg(long, default_value_t = 10000)]
     cache_size: usize,
 
     /// Optional Chrome/Edge extension ID allowlist (locks access to a single extension ID).
@@ -70,7 +70,14 @@ async fn main() -> Result<()> {
         .init();
 
     let args = Args::parse();
-    let engine_path = discover_engine_binary(args.engine)?;
+    let engine_path = match discover_engine_binary(args.engine) {
+        Ok(p) => p,
+        Err(err) => {
+            eprintln!("Error: {err}");
+            eprintln!("Example: ./target/release/ichess-daemon --engine /path/to/stockfish");
+            std::process::exit(1);
+        }
+    };
     let cache = ZobristCache::new(args.cache_size);
 
     let engine = EngineHandle::spawn(

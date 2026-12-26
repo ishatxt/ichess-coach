@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>iChess Coach — Real-Time Local Chess Coaching Extension</title>
+    <meta
+      name="description"
+      content="Zero-dependency Chrome & Edge MV3 extension bringing dual local WASM engines, optional native Rust Stockfish acceleration, 16 coaches, and live move classification straight onto Chess.com, Lichess, and World Chess."
+    />
+    <meta property="og:title" content="iChess Coach — Real-Time Local Chess Coaching" />
+    <meta
+      property="og:description"
+      content="Grandmaster-grade analysis, move classifications, and voiced coaches running locally inside the board you already play on."
+    />
+    <meta property="og:type" content="website" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("ichess-theme");
+          var theme = saved === "light" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="ambient-bg" aria-hidden="true">
+      <div class="ambient-orb ambient-orb-brass"></div>
+      <div class="ambient-orb ambient-orb-emerald"></div>
+      <div class="ambient-grain"></div>
+    </div>
+
+    <!-- 1. Floating Glass Pill Navbar -->
+    <header class="nav-shell">
+      <nav class="glass-nav" aria-label="Primary navigation">
+        <a href="#top" class="brand-mark" aria-label="iChess home">
+          <svg class="brand-knight" viewBox="0 0 28 28" width="24" height="24" fill="none" aria-hidden="true">
+            <path
+              d="M7 24h14v-2.2H7V24zm1.6-3.8h10.8c.2-3.2-.6-6.2-2.2-8.7-.5-.8-.7-1.7-.4-2.6l.9-2.7-2.6 1c-.8.3-1.6.1-2.2-.5L11.2 5l-.8 2.6c-2.6 1.5-4.3 4.3-4.2 7.4 0 .8.6 1.4 1.4 1.4h1.9l1.2-1.9c.2-.3.6-.5 1-.3.4.1.6.5.5.9l-.9 3.1-2.7 2z"
+              fill="currentColor"
+            />
+            <circle cx="11.6" cy="9.6" r="1.05" fill="var(--bg)" />
+          </svg>
+          <span>iChess</span>
+        </a>
+
+        <div class="nav-links" id="nav-links">
+          <a href="#features">Features</a>
+          <a href="#classifications">Classifications</a>
+          <a href="#coaches">Coaches</a>
+          <a href="#performance">Performance</a>
+          <a href="#install">Install</a>
+        </div>
+
+        <div class="nav-actions">
+          <button
+            type="button"
+            class="icon-pill"
+            id="theme-toggle"
+            aria-label="Toggle color theme"
+            title="Switch dark / light theme"
+          >
+            <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+            </svg>
+          </button>
+
+          <a
+            href="https://github.com/ishatxt/ichess-coach"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-brass nav-cta"
+          >
+            GitHub
+          </a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="top">
+      <!-- 2. Hero + Interactive Live Board Demo -->
+      <section class="hero section-wrap">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <h1 class="hero-title hero-reveal">
+              Grandmaster coaching inside the board you already play on.
+            </h1>
+            <p class="hero-sub hero-reveal">
+              Live MultiPV lines, move classifications, and voiced commentary running completely locally with dual WASM engines or an optional native Rust Stockfish accelerator.
+            </p>
+            <div class="hero-ctas hero-reveal">
+              <a href="#install" class="btn-brass btn-lg">Install Free</a>
+              <a
+                href="https://github.com/ishatxt/ichess-coach"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-ghost btn-lg"
+              >
+                View on GitHub
+              </a>
+            </div>
+            <p class="hero-compat hero-reveal">
+              Chrome &amp; Edge · Manifest V3 · 100% Local
+            </p>
+          </div>
+
+          <div class="hero-stage hero-reveal">
+            <div class="demo-shell glass-panel">
+              <div class="demo-topbar">
+                <span class="demo-game-label">Greek Gift · Classical French Motif</span>
+                <span class="demo-fen mono" id="demo-fen">r1bq1rk1/pp1n1ppp/2n1p3/3pP3/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w</span>
+              </div>
+
+              <div class="demo-stage-row">
+                <!-- Live Vertical Eval Bar -->
+                <div class="eval-bar-wrap" aria-label="Evaluation bar">
+                  <div class="eval-bar-track">
+                    <div class="eval-bar-fill" id="demo-eval-fill"></div>
+                  </div>
+                  <span class="eval-score mono" id="demo-eval-score">+0.3</span>
+                </div>
+
+                <!-- Interactive 8x8 SVG Chess Board -->
+                <div class="board-frame">
+                  <div class="chess-board" id="demo-board" role="img" aria-label="Interactive chess board demonstrating Bxh7+ Greek Gift sacrifice"></div>
+                </div>
+              </div>
+
+              <!-- Floating Coach Commentary Card -->
+              <div class="coach-float glass-inner" id="demo-coach-card">
+                <div class="coach-float-head">
+                  <div class="coach-mini-avatar" aria-hidden="true">L</div>
+                  <div class="coach-float-meta">
+                    <span class="coach-float-name" id="demo-move-label">Starting Position</span>
+                    <span class="coach-float-sub">Coach Levy · Local Torch</span>
+                  </div>
+                  <div class="coach-acc-badge mono">
+                    <span id="demo-accuracy">96.4%</span>
+                  </div>
+                </div>
+                <p class="coach-float-line" id="demo-commentary">
+                  Calm structure — wait until you see the tactical sacrifice hiding on h7.
+                </p>
+                <div class="demo-controls">
+                  <button type="button" class="btn-mini btn-brass-soft" id="demo-replay">Replay Move</button>
+                  <button type="button" class="btn-mini" id="demo-next">Next Ply</button>
+                  <button type="button" class="btn-mini" id="demo-reset">Reset</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Animated Stat Counters -->
+        <div class="stats-strip glass-panel reveal-up">
+          <div class="stat-item">
+            <span class="stat-num mono"><span class="counter" data-target="42">0</span> MB</span>
+            <span class="stat-label">Local WASM engines bundled</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num mono"><span class="counter" data-target="12">0</span></span>
+            <span class="stat-label">Languages for standard coaches</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num mono"><span class="counter" data-target="16">0</span></span>
+            <span class="stat-label">Coach personas included</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num mono"><span class="counter" data-target="0">0</span></span>
+            <span class="stat-label">Game data sent to servers</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Platform Compatibility Strip -->
+      <section class="compat-strip section-wrap reveal-up" aria-label="Supported chess platforms">
+        <span class="compat-eyebrow">Built for the boards you already play on</span>
+        <div class="compat-logos">
+          <div class="compat-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M12 3a3.5 3.5 0 0 0-3.5 3.5c0 1.4.8 2.5 1.9 3.1L8 19h8l-2.4-9.4c1.1-.6 1.9-1.7 1.9-3.1A3.5 3.5 0 0 0 12 3z" />
+              <path d="M6 21h12" stroke-linecap="round" />
+            </svg>
+            <span>Chess.com</span>
+          </div>
+          <div class="compat-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M6 19c2-2 4-6 3-11 3 0 6 2 8 6 1 2 1 4 1 5" stroke-linecap="round" />
+              <path d="M12 4a8 8 0 1 0 8 8" stroke-linecap="round" />
+            </svg>
+            <span>Lichess</span>
+          </div>
+          <div class="compat-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" />
+              <path d="M3.5 12h17M12 3.5c2.6 2.5 2.6 14.5 0 17M12 3.5c-2.6 2.5-2.6 14.5 0 17" />
+            </svg>
+            <span>World Chess</span>
+          </div>
+        </div>
+        <p class="compat-note">Zero-pause move capture · No account · No paywall</p>
+      </section>
+
+      <!-- 4. Glassmorphic Bento Feature Grid -->
+      <section class="section-wrap" id="features">
+        <div class="section-head reveal-up">
+          <h2 class="section-title">Everything a modern review suite charges for — local and instant.</h2>
+          <p class="section-sub">Engineered for zero-build simplicity, persistent MV3 performance, and absolute privacy.</p>
+        </div>
+
+        <div class="bento-grid" id="performance">
+          <!-- Card 1: Dual Local Engines -->
+          <article class="bento-card bento-wide glass-panel sheen-card reveal-up">
+            <div class="bento-kicker mono">PERSISTENT OFFSCREEN HUB</div>
+            <h3 class="bento-title">Dual Local WASM Engines</h3>
+            <p class="bento-desc">
+              Komodo drives MultiPV lines and evaluation while Torch delivers move classifications, accuracy, and speech payloads — strictly lazy-loaded inside one shared MV3 offscreen document.
+            </p>
+            <div class="engine-split">
+              <div class="engine-box glass-inner">
+                <span class="engine-dot emerald"></span>
+                <div>
+                  <strong>Komodo (~16 MB)</strong>
+                  <span>Lines, eval bar &amp; personalities</span>
+                </div>
+              </div>
+              <div class="engine-box glass-inner">
+                <span class="engine-dot brass"></span>
+                <div>
+                  <strong>Torch (~26 MB)</strong>
+                  <span>Classifications, CAPS &amp; voice</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 2: Native Rust Accelerator -->
+          <article class="bento-card bento-tall glass-panel sheen-card reveal-up">
+            <div class="bento-kicker mono">WS://127.0.0.1:27182</div>
+            <h3 class="bento-title">Optional Native Rust Accelerator</h3>
+            <p class="bento-desc">
+              Pair with local Stockfish, Komodo, or Dragon for multi-threaded AVX2/NEON search, a 10,000-entry Zobrist LRU cache, and parallel PGN batches. Falls back silently to WASM if stopped.
+            </p>
+            <div class="mini-terminal mono">
+              <div class="term-line"><span class="term-prompt">$</span> ./target/release/ichess-daemon</div>
+              <div class="term-out emerald-text">● Native connected (Stockfish 17 · 7 threads)</div>
+              <div class="term-out">Zobrist hit: &lt;1 ms · forced_move skip ON</div>
+            </div>
+            <div class="seg-preview" aria-label="Backend mode preview">
+              <span>Auto</span>
+              <span>WASM</span>
+              <span class="active">Native</span>
+            </div>
+          </article>
+
+          <!-- Card 3: Interactive Draggable Live Accuracy Widget -->
+          <article class="bento-card glass-panel sheen-card reveal-up">
+            <div class="bento-kicker mono">DRAG ME</div>
+            <h3 class="bento-title">Live Accuracy &amp; Rating</h3>
+            <p class="bento-desc">
+              Viewport-clamped Shadow DOM widget tracking live accuracy % and estimated Elo for both sides.
+            </p>
+            <div class="drag-arena" id="drag-arena">
+              <div class="drag-widget" id="drag-widget" tabindex="0" role="group" aria-label="Draggable accuracy card preview">
+                <div class="dw-row dw-black">
+                  <div class="dw-cell">
+                    <span class="dw-label">Accuracy</span>
+                    <span class="dw-val mono warn">84.2%</span>
+                  </div>
+                  <div class="dw-cell">
+                    <span class="dw-label">Rating</span>
+                    <span class="dw-val mono">1680</span>
+                  </div>
+                </div>
+                <div class="dw-row dw-white">
+                  <div class="dw-cell">
+                    <span class="dw-label">Accuracy</span>
+                    <span class="dw-val mono emerald-text">96.4%</span>
+                  </div>
+                  <div class="dw-cell">
+                    <span class="dw-label">Rating <em class="dw-you">YOU</em></span>
+                    <span class="dw-val mono">2140</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 4: Interactive .pgn Drag-and-Drop Preview -->
+          <article class="bento-card glass-panel sheen-card reveal-up">
+            <div class="bento-kicker mono">PARALLEL PGN ANALYZER</div>
+            <h3 class="bento-title">Drop any .pgn file</h3>
+            <p class="bento-desc">
+              Analyze finished games locally with a parallel worker pool, opening book skipping, and ETA progress.
+            </p>
+            <div class="pgn-dropzone" id="pgn-dropzone" tabindex="0" role="button" aria-label="Drop a PGN file or click to load a sample game">
+              <span class="pgn-icon mono">.pgn</span>
+              <span class="pgn-status" id="pgn-status">Drop a .pgn here or click for sample</span>
+            </div>
+          </article>
+
+          <!-- Card 5: 100% Local Privacy -->
+          <article class="bento-card glass-panel sheen-card reveal-up">
+            <div class="bento-kicker mono">STRICT LOOPBACK SECURITY</div>
+            <h3 class="bento-title">100% Local Privacy</h3>
+            <p class="bento-desc">
+              No analytics, no cloud uploads, no tracking beacons. Your daemon binds strictly to <code class="mono">127.0.0.1</code> and rejects non-extension origins with HTTP 403.
+            </p>
+          </article>
+
+          <!-- Card 6: Keyboard-First UX -->
+          <article class="bento-card glass-panel sheen-card reveal-up">
+            <div class="bento-kicker mono">ZERO FRICTION</div>
+            <h3 class="bento-title">Keyboard-First Controls</h3>
+            <p class="bento-desc">Open the coach menu, flip icon palettes, and step through finished PGNs without leaving the keyboard.</p>
+            <div class="kbd-grid">
+              <div class="kbd-row"><kbd>=</kbd><span>Coach menu</span></div>
+              <div class="kbd-row"><span class="kbd-combo"><kbd>Alt</kbd>+<kbd>C</kbd></span><span>Icon theme</span></div>
+              <div class="kbd-row"><span class="kbd-combo"><kbd>←</kbd><kbd>→</kbd></span><span>PGN step</span></div>
+              <div class="kbd-row"><span class="kbd-combo"><kbd>Home</kbd><kbd>End</kbd></span><span>Jump game</span></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 5. Interactive Move Classification Explorer -->
+      <section class="section-wrap" id="classifications">
+        <div class="section-head reveal-up">
+          <h2 class="section-title">Every move gets a clear verdict.</h2>
+          <p class="section-sub">Select a classification badge to preview its centipawn swing, eval bar reaction, and sample coach line.</p>
+        </div>
+
+        <div class="class-explorer glass-panel reveal-up">
+          <div class="class-tabs" role="tablist" aria-label="Move classifications">
+            <button type="button" class="class-tab active" role="tab" aria-selected="true" data-grade="brilliant" style="--grade-color: #22C58B;">
+              <span class="grade-glyph">!!</span>
+              <span class="grade-name">Brilliant</span>
+            </button>
+            <button type="button" class="class-tab" role="tab" aria-selected="false" data-grade="great" style="--grade-color: #3B82F6;">
+              <span class="grade-glyph">!</span>
+              <span class="grade-name">Great</span>
+            </button>
+            <button type="button" class="class-tab" role="tab" aria-selected="false" data-grade="best" style="--grade-color: #84CC16;">
+              <span class="grade-glyph">★</span>
+              <span class="grade-name">Best</span>
+            </button>
+            <button type="button" class="class-tab" role="tab" aria-selected="false" data-grade="inaccuracy" style="--grade-color: #EAB308;">
+              <span class="grade-glyph">?!</span>
+              <span class="grade-name">Inaccuracy</span>
+            </button>
+            <button type="button" class="class-tab" role="tab" aria-selected="false" data-grade="mistake" style="--grade-color: #F97316;">
+              <span class="grade-glyph">?</span>
+              <span class="grade-name">Mistake</span>
+            </button>
+            <button type="button" class="class-tab" role="tab" aria-selected="false" data-grade="blunder" style="--grade-color: #EF4444;">
+              <span class="grade-glyph">??</span>
+              <span class="grade-name">Blunder</span>
+            </button>
+          </div>
+
+          <div class="class-preview" id="class-preview" style="--grade-color: #22C58B;">
+            <div class="class-preview-badge" id="cp-badge">!!</div>
+            <div class="class-preview-copy">
+              <div class="class-preview-top">
+                <h3 id="cp-title">Brilliant Move</h3>
+                <span class="cp-swing mono" id="cp-swing">+6.10 cp swing</span>
+              </div>
+              <p class="cp-quote" id="cp-quote">
+                “You found a decisive piece sacrifice that shreds Black’s kingside shelter.”
+              </p>
+              <div class="cp-eval-meter" aria-hidden="true">
+                <div class="cp-eval-track">
+                  <div class="cp-eval-fill" id="cp-eval-fill" style="width: 84%;"></div>
+                </div>
+                <span class="mono" id="cp-eval-text">+0.3 → +6.4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Coaches & Voice Commentary Showcase -->
+      <section class="section-wrap" id="coaches">
+        <div class="section-head reveal-up">
+          <h2 class="section-title">16 voices that talk through your game.</h2>
+          <p class="section-sub">Switch between four multilingual standard coaches and twelve English celebrity personas — audio cached locally via Cache API.</p>
+        </div>
+
+        <div class="coach-toggle-wrap reveal-up">
+          <div class="seg-tabs" role="tablist" aria-label="Coach categories">
+            <button type="button" class="seg-tab active" role="tab" aria-selected="true" data-coach-tab="standard">
+              Standard Coaches <span class="tab-count mono">4 × 12</span>
+            </button>
+            <button type="button" class="seg-tab" role="tab" aria-selected="false" data-coach-tab="celebrity">
+              Celebrity Coaches <span class="tab-count mono">12 EN</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="coach-panel reveal-up" id="coach-panel-standard">
+          <div class="coach-grid-4">
+            <article class="coach-card glass-panel">
+              <div class="coach-card-top">
+                <div class="coach-avatar brass-ring">D</div>
+                <div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <h3>David</h3>
+              <p>Balanced, instructive explanations tailored for steady club improvement.</p>
+            </article>
+            <article class="coach-card glass-panel">
+              <div class="coach-card-top">
+                <div class="coach-avatar emerald-ring">M</div>
+                <div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <h3>Mae</h3>
+              <p>Clear tactical alerts and encouraging endgame reminders.</p>
+            </article>
+            <article class="coach-card glass-panel">
+              <div class="coach-card-top">
+                <div class="coach-avatar brass-ring">D</div>
+                <div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <h3>Dante</h3>
+              <p>Sharp positional commentary highlighting initiative and weak squares.</p>
+            </article>
+            <article class="coach-card glass-panel">
+              <div class="coach-card-top">
+                <div class="coach-avatar emerald-ring">N</div>
+                <div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <h3>Nadia</h3>
+              <p>Direct candidate-move breakdowns with calm blunder diagnostics.</p>
+            </article>
+          </div>
+
+          <div class="lang-strip glass-panel">
+            <span class="lang-strip-label mono">12 LANGUAGES</span>
+            <p class="lang-list">
+              English · Français · Español · العربية · Русский · Português · Deutsch · Italiano · Türkçe · Polski · 한국어 · Bahasa Indonesia
+            </p>
+          </div>
+        </div>
+
+        <div class="coach-panel" id="coach-panel-celebrity" hidden>
+          <div class="coach-grid-6">
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar brass-ring">L</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Levy</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar emerald-ring">M</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Magnus</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar brass-ring">H</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Hikaru</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar emerald-ring">A</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Anna</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar brass-ring">C</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Canty</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar emerald-ring">V</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Anand</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar brass-ring">T</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Tania</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar emerald-ring">D</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Danny</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar brass-ring">B</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Botez</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar emerald-ring">B</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Ben</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar brass-ring">S</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Sloane</h3><span>English</span></article>
+            <article class="coach-card compact glass-panel"><div class="coach-card-top"><div class="coach-avatar emerald-ring">R</div><div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><h3>Ruben</h3><span>English</span></article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Installation Section (2-Tab Glass Terminal) -->
+      <section class="section-wrap" id="install">
+        <div class="section-head reveal-up">
+          <h2 class="section-title">Up and running in two minutes.</h2>
+          <p class="section-sub">No npm, no bundler, no Chrome Web Store delay. Clone and load unpacked directly.</p>
+        </div>
+
+        <div class="install-shell glass-panel reveal-up">
+          <div class="install-tabs" role="tablist" aria-label="Installation guide tabs">
+            <button type="button" class="install-tab active" role="tab" aria-selected="true" data-install-tab="ext">
+              Extension (2-Minute Setup)
+            </button>
+            <button type="button" class="install-tab" role="tab" aria-selected="false" data-install-tab="rust">
+              Optional Native Rust Daemon
+            </button>
+          </div>
+
+          <div class="install-body" id="install-panel-ext">
+            <div class="code-box mono">
+              <pre><code id="cmd-ext">git clone https://github.com/ishatxt/ichess-coach.git &amp;&amp; cd ichess-coach</code></pre>
+              <button type="button" class="copy-btn" data-copy-target="cmd-ext">Copy</button>
+            </div>
+
+            <ol class="step-timeline">
+              <li>
+                <span class="step-num mono">01</span>
+                <div>
+                  <strong>Open Extensions</strong>
+                  <p>Navigate to <code class="mono">chrome://extensions</code> in Chrome or Edge.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num mono">02</span>
+                <div>
+                  <strong>Enable Developer Mode</strong>
+                  <p>Flip the Developer mode toggle in the top-right corner.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num mono">03</span>
+                <div>
+                  <strong>Load Unpacked</strong>
+                  <p>Select the cloned <code class="mono">ichess-coach</code> folder containing <code class="mono">manifest.json</code>.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num mono">04</span>
+                <div>
+                  <strong>Press <kbd>=</kbd> on any board</strong>
+                  <p>Pick your coach, set depth, and play on Chess.com, Lichess, or World Chess.</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <div class="install-body" id="install-panel-rust" hidden>
+            <div class="code-box mono">
+              <pre><code id="cmd-rust">cd daemon &amp;&amp; cargo build --release
+./target/release/ichess-daemon --engine /path/to/stockfish</code></pre>
+              <button type="button" class="copy-btn" data-copy-target="cmd-rust">Copy</button>
+            </div>
+
+            <ol class="step-timeline">
+              <li>
+                <span class="step-num mono">01</span>
+                <div>
+                  <strong>Install Rust &amp; Stockfish</strong>
+                  <p>Requires <code class="mono">rustc</code> 1.75+ and any local Stockfish, Komodo, or Dragon binary.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num mono">02</span>
+                <div>
+                  <strong>Drop Engine or Pass Flag</strong>
+                  <p>Auto-discovers binaries in <code class="mono">PATH</code>, <code class="mono">./engines/</code>, or via <code class="mono">--engine</code>.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num mono">03</span>
+                <div>
+                  <strong>Loopback Security Built-In</strong>
+                  <p>Binds strictly to <code class="mono">127.0.0.1:27182</code> and accepts only <code class="mono">chrome-extension://</code> origins.</p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num mono">04</span>
+                <div>
+                  <strong>Switch to Auto or Native</strong>
+                  <p>Open the iChess menu (<kbd>=</kbd>) → Engine Backend. Disconnect anytime for instant WASM fallback.</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 8. Minimalist Footer -->
+    <footer class="site-footer section-wrap">
+      <div class="footer-row">
+        <div class="footer-brand">
+          <svg class="brand-knight" viewBox="0 0 28 28" width="20" height="20" fill="none" aria-hidden="true">
+            <path
+              d="M7 24h14v-2.2H7V24zm1.6-3.8h10.8c.2-3.2-.6-6.2-2.2-8.7-.5-.8-.7-1.7-.4-2.6l.9-2.7-2.6 1c-.8.3-1.6.1-2.2-.5L11.2 5l-.8 2.6c-2.6 1.5-4.3 4.3-4.2 7.4 0 .8.6 1.4 1.4 1.4h1.9l1.2-1.9c.2-.3.6-.5 1-.3.4.1.6.5.5.9l-.9 3.1-2.7 2z"
+              fill="currentColor"
+            />
+            <circle cx="11.6" cy="9.6" r="1.05" fill="var(--bg)" />
+          </svg>
+          <span>iChess</span>
+          <span class="footer-sep">·</span>
+          <span class="footer-credit">Built by <a href="https://github.com/ishatxt" target="_blank" rel="noopener noreferrer">ishatxt</a></span>
+        </div>
+
+        <div class="footer-links">
+          <a href="https://github.com/ishatxt/ichess-coach" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/ishatxt/ichess-coach/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://discord.gg/gVgn5Bn8d5" target="_blank" rel="noopener noreferrer">Discord</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- GSAP + ScrollTrigger + Lenis (graceful fallback if offline) -->
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

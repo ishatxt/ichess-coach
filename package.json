@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "build": "node --check server.mjs && node --check offscreen/lru-cache.js && node --check offscreen/daemon-client.js && node --check offscreen/offscreen.js && node --check scripts/background.js && node --check scripts/sub-main.js && node --check scripts/ui-shell.js && node --check scripts/core.js && node --check scripts/core-engine.js && node --check scripts/core-main.js && node --check pgn/worker-pool.js && node --check pgn/pool-ui.js",
-    "lint": "node --check server.mjs && node --check offscreen/lru-cache.js && node --check offscreen/daemon-client.js && node --check offscreen/offscreen.js && node --check scripts/background.js && node --check scripts/sub-main.js && node --check scripts/ui-shell.js && node --check scripts/core.js && node --check scripts/core-engine.js && node --check scripts/core-main.js && node --check pgn/worker-pool.js && node --check pgn/pool-ui.js"
+    "build": "node --check server.mjs && node --check offscreen/lru-cache.js && node --check offscreen/daemon-client.js && node --check offscreen/offscreen.js && node --check scripts/background.js && node --check scripts/sub-main.js && node --check scripts/ui-shell.js && node --check scripts/core.js && node --check scripts/core-engine.js && node --check scripts/core-main.js && node --check pgn/worker-pool.js && node --check pgn/pool-ui.js && node --check docs/app.js",
+    "lint": "node --check server.mjs && node --check offscreen/lru-cache.js && node --check offscreen/daemon-client.js && node --check offscreen/offscreen.js && node --check scripts/background.js && node --check scripts/sub-main.js && node --check scripts/ui-shell.js && node --check scripts/core.js && node --check scripts/core-engine.js && node --check scripts/core-main.js && node --check pgn/worker-pool.js && node --check pgn/pool-ui.js && node --check docs/app.js"
   }
 }

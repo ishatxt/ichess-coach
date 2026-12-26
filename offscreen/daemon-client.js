@@ -17,19 +17,18 @@
   "use strict";
 
   const DEFAULT_DAEMON_CONFIG = Object.freeze({
-    engineBackend: "auto", // "auto" | "daemon" | "wasm"
+    engineBackend: "auto", // "auto" | "native" | "wasm" (legacy "daemon" accepted)
     daemonUrl: "ws://127.0.0.1:27182",
-    daemonThreads: 0, // 0 = auto
+    daemonThreads: 0, // 0 = auto (cores - 1, min 1)
     daemonHashMb: 256,
   });
 
-  const ALLOWED_BACKENDS = new Set(["auto", "daemon", "wasm"]);
+  const ALLOWED_BACKENDS = new Set(["auto", "native", "daemon", "wasm"]);
   const ALLOWED_LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
   const CONNECT_TIMEOUT_MS = 1200;
   const PING_TIMEOUT_MS = 2500;
-  const RECONNECT_BASE_MS = 2000;
-  const RECONNECT_MAX_MS = 15000;
+  const RECONNECT_BACKOFF_MS = [2000, 5000, 15000, 30000];
   const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
 
   function validateLoopbackDaemonUrl(rawUrl) {
@@ -73,12 +72,16 @@
     };
   }
 
+  function normalizeBackend(val) {
+    if (val === "daemon") return "native";
+    if (ALLOWED_BACKENDS.has(val)) return val;
+    return "auto";
+  }
+
   function normalizeDaemonConfig(input = {}, base = DEFAULT_DAEMON_CONFIG) {
-    const backend = ALLOWED_BACKENDS.has(input.engineBackend)
-      ? input.engineBackend
-      : ALLOWED_BACKENDS.has(base.engineBackend)
-        ? base.engineBackend
-        : "auto";
+    const rawBackend =
+      input.engineBackend !== undefined ? input.engineBackend : base.engineBackend;
+    const backend = normalizeBackend(rawBackend);
 
     const candidateUrl =
       input.daemonUrl !== undefined ? input.daemonUrl : base.daemonUrl;
@@ -243,10 +246,8 @@
 
     _scheduleReconnect() {
       if (!this._autoReconnect || !this.shouldTryDaemon() || this._reconnectTimer) return;
-      const delay = Math.min(
-        RECONNECT_MAX_MS,
-        RECONNECT_BASE_MS * Math.pow(1.6, this._reconnectAttempts),
-      );
+      const idx = Math.min(this._reconnectAttempts, RECONNECT_BACKOFF_MS.length - 1);
+      const delay = RECONNECT_BACKOFF_MS[idx];
       this._reconnectAttempts += 1;
       this._reconnectTimer = setTimeout(() => {
         this._reconnectTimer = null;
@@ -504,6 +505,7 @@
             ponder: msg.ponder || null,
             depth: msg.depth || 0,
             cacheHit: Boolean(msg.cache_hit),
+            isForced: Boolean(msg.is_forced),
             elapsedMs: msg.elapsed_ms || 0,
             backend: "daemon",
             engineName: (this._serverStatus && this._serverStatus.engine_name) || "Native Engine",

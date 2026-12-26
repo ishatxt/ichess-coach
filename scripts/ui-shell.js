@@ -454,6 +454,9 @@
       font-weight: 500;
       color: var(--ic-text-muted);
     }
+    .ic-row[hidden] {
+      display: none !important;
+    }
     .ic-status-line {
       display: flex;
       align-items: center;
@@ -461,11 +464,11 @@
       font-size: 11px;
       color: var(--ic-text-secondary);
       min-width: 0;
+      width: 100%;
     }
     .ic-status-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      line-height: 1.35;
+      word-break: break-word;
     }
     .ic-status-dot {
       width: 7px;
@@ -502,6 +505,62 @@
       font-size: 10.5px;
       color: var(--ic-crimson);
       line-height: 1.3;
+    }
+    .ic-seg-control {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--ic-surface);
+      border: 1px solid var(--ic-border-strong);
+      width: 100%;
+    }
+    .ic-seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ic-text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.14s var(--ic-ease), color 0.14s var(--ic-ease), border-color 0.14s var(--ic-ease);
+    }
+    .ic-seg-btn:hover {
+      color: var(--ic-text);
+      background: var(--ic-surface-3);
+    }
+    .ic-seg-btn.ic-active {
+      background: var(--ic-accent-soft);
+      border-color: var(--ic-accent-border);
+      color: var(--ic-accent);
+    }
+    .ic-status-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      width: 100%;
+    }
+    .ic-status-glyph {
+      font-size: 10px;
+      line-height: 1;
+      flex-shrink: 0;
+      color: var(--ic-text-muted);
+    }
+    .ic-status-glyph.ic-on { color: var(--ic-emerald); }
+    .ic-status-glyph.ic-fallback { color: var(--ic-amber); }
+    .ic-status-glyph.ic-err { color: var(--ic-crimson); }
+    .ic-collapse-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .ic-collapse-body[hidden] {
+      display: none;
     }
 
     /* Switch */
@@ -1498,69 +1557,110 @@
     const daemonGroup = document.createElement("div");
     daemonGroup.className = "ic-row-group";
 
-    // Backend select row
+    // Normalize legacy "daemon" value to "native"
+    function normalizeBackend(val) {
+      if (val === "wasm") return "wasm";
+      if (val === "native" || val === "daemon") return "native";
+      return "auto";
+    }
+    config.engineBackend = normalizeBackend(config.engineBackend);
+
+    // Segmented backend selector row (Auto | WASM | Native)
     const backendRow = document.createElement("div");
-    backendRow.className = "ic-row";
+    backendRow.className = "ic-row ic-row-stack";
     const backendMeta = document.createElement("div");
     backendMeta.className = "ic-row-meta";
-    const backendTitle = document.createElement("label");
+    const backendTitle = document.createElement("span");
     backendTitle.className = "ic-row-label";
     backendTitle.textContent = "Backend";
-    backendTitle.htmlFor = "ic-daemon-backend";
     const backendHelp = document.createElement("span");
     backendHelp.className = "ic-row-help";
-    backendHelp.textContent = "Falls back to WASM automatically";
+    backendHelp.textContent = "Falls back to WASM automatically if native is offline";
     backendMeta.appendChild(backendTitle);
     backendMeta.appendChild(backendHelp);
 
-    const backendSelect = document.createElement("select");
-    backendSelect.id = "ic-daemon-backend";
-    backendSelect.className = "ic-select";
+    const segGroup = document.createElement("div");
+    segGroup.className = "ic-seg-control";
+    segGroup.setAttribute("role", "radiogroup");
+    segGroup.setAttribute("aria-label", "Engine Backend");
+    const segButtons = new Map();
     [
-      { value: "auto", label: "Auto (Prefer Native)" },
-      { value: "wasm", label: "WASM Only" },
-      { value: "daemon", label: "Native Daemon" },
+      { value: "auto", label: "Auto" },
+      { value: "wasm", label: "WASM" },
+      { value: "native", label: "Native" },
     ].forEach((optData) => {
-      const opt = document.createElement("option");
-      opt.value = optData.value;
-      opt.textContent = optData.label;
-      if ((config.engineBackend || "auto") === optData.value) opt.selected = true;
-      backendSelect.appendChild(opt);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ic-seg-btn";
+      btn.setAttribute("role", "radio");
+      btn.dataset.value = optData.value;
+      btn.textContent = optData.label;
+      const isSelected = config.engineBackend === optData.value;
+      btn.classList.toggle("ic-active", isSelected);
+      btn.setAttribute("aria-checked", String(isSelected));
+      btn.onclick = () => {
+        config.engineBackend = optData.value;
+        segButtons.forEach((b, val) => {
+          const active = val === optData.value;
+          b.classList.toggle("ic-active", active);
+          b.setAttribute("aria-checked", String(active));
+        });
+        pushDaemonSettings();
+      };
+      segButtons.set(optData.value, btn);
+      segGroup.appendChild(btn);
     });
     backendRow.appendChild(backendMeta);
-    backendRow.appendChild(backendSelect);
+    backendRow.appendChild(segGroup);
     daemonGroup.appendChild(backendRow);
 
-    // Live daemon status row
+    // Live daemon status row with Reconnect + collapsible Settings toggle
     const statusRow = document.createElement("div");
-    statusRow.className = "ic-row";
+    statusRow.className = "ic-row ic-row-stack";
     const statusLine = document.createElement("div");
     statusLine.className = "ic-status-line";
-    const statusDot = document.createElement("span");
-    statusDot.className = "ic-status-dot";
+    const statusGlyph = document.createElement("span");
+    statusGlyph.className = "ic-status-glyph";
+    statusGlyph.setAttribute("aria-hidden", "true");
+    statusGlyph.textContent = "\u25cb";
     const statusText = document.createElement("span");
     statusText.className = "ic-status-text";
-    statusText.textContent = "Checking daemon...";
-    statusLine.appendChild(statusDot);
+    statusText.textContent = "Native offline \u2014 using WASM";
+    statusLine.appendChild(statusGlyph);
     statusLine.appendChild(statusText);
+
+    const statusActions = document.createElement("div");
+    statusActions.className = "ic-status-actions";
+
+    const settingsToggleBtn = document.createElement("button");
+    settingsToggleBtn.type = "button";
+    settingsToggleBtn.className = "ic-mini-btn";
+    settingsToggleBtn.textContent = "Settings";
+    settingsToggleBtn.setAttribute("aria-expanded", "false");
 
     const testBtn = document.createElement("button");
     testBtn.type = "button";
     testBtn.className = "ic-mini-btn";
-    testBtn.textContent = "Test";
+    testBtn.textContent = "Reconnect";
+    statusActions.appendChild(settingsToggleBtn);
+    statusActions.appendChild(testBtn);
     statusRow.appendChild(statusLine);
-    statusRow.appendChild(testBtn);
+    statusRow.appendChild(statusActions);
     daemonGroup.appendChild(statusRow);
 
-    // Loopback URL + Threads/Hash row
+    // Collapsible compact native settings (URL, Threads, Hash MB)
     const urlRow = document.createElement("div");
     urlRow.className = "ic-row ic-row-stack";
+    urlRow.hidden = true;
+    const collapseBody = document.createElement("div");
+    collapseBody.className = "ic-collapse-body";
+
     const urlField = document.createElement("div");
     urlField.className = "ic-field";
     const urlLabel = document.createElement("label");
     urlLabel.className = "ic-field-label";
     urlLabel.htmlFor = "ic-daemon-url";
-    urlLabel.textContent = "Daemon WebSocket URL (loopback only)";
+    urlLabel.textContent = "URL (loopback only)";
     const urlInput = document.createElement("input");
     urlInput.id = "ic-daemon-url";
     urlInput.className = "ic-input";
@@ -1612,9 +1712,17 @@
 
     tuningGrid.appendChild(threadsField);
     tuningGrid.appendChild(hashField);
-    urlRow.appendChild(urlField);
-    urlRow.appendChild(tuningGrid);
+    collapseBody.appendChild(urlField);
+    collapseBody.appendChild(tuningGrid);
+    urlRow.appendChild(collapseBody);
     daemonGroup.appendChild(urlRow);
+
+    let settingsOpen = false;
+    settingsToggleBtn.onclick = () => {
+      settingsOpen = !settingsOpen;
+      urlRow.hidden = !settingsOpen || config.engineBackend === "wasm";
+      settingsToggleBtn.setAttribute("aria-expanded", String(settingsOpen));
+    };
 
     function validateUrlLocally(raw) {
       try {
@@ -1640,29 +1748,35 @@
 
     function renderDaemonSnapshot(snap) {
       const daemon = snap && snap.daemon ? snap.daemon : snap;
-      const mode = config.engineBackend || "auto";
-      urlRow.hidden = mode === "wasm";
-      testBtn.disabled = mode === "wasm";
-      statusDot.className = "ic-status-dot";
+      const mode = normalizeBackend(config.engineBackend);
+      const isWasmOnly = mode === "wasm";
+      urlRow.hidden = isWasmOnly || !settingsOpen;
+      settingsToggleBtn.disabled = isWasmOnly;
+      testBtn.disabled = isWasmOnly;
+      statusGlyph.className = "ic-status-glyph";
 
-      if (mode === "wasm") {
-        statusText.textContent = "WASM Only (native daemon disabled)";
+      if (isWasmOnly) {
+        statusGlyph.textContent = "\u25cb";
+        statusText.textContent = "WASM only (native disabled)";
         return;
       }
       if (daemon && daemon.urlValid === false) {
-        statusDot.classList.add("ic-err");
-        statusText.textContent = "Invalid daemon URL · using WASM";
+        statusGlyph.textContent = "\u25cb";
+        statusGlyph.classList.add("ic-err");
+        statusText.textContent = "Invalid daemon URL \u2014 using WASM";
         return;
       }
       if (daemon && daemon.connected) {
-        statusDot.classList.add("ic-on");
-        const label = daemon.engineName || "Native Engine";
-        const th = daemon.threads ? ` · ${daemon.threads}T` : "";
-        statusText.textContent = `Connected: ${label}${th}`;
+        statusGlyph.textContent = "\u25cf";
+        statusGlyph.classList.add("ic-on");
+        const label = daemon.engineName || "Stockfish";
+        const th = daemon.threads ? ` \u00b7 ${daemon.threads} threads` : "";
+        statusText.textContent = `Native connected (${label}${th})`;
         return;
       }
-      statusDot.classList.add("ic-fallback");
-      statusText.textContent = "Offline · WASM fallback active";
+      statusGlyph.textContent = "\u25cb";
+      statusGlyph.classList.add("ic-fallback");
+      statusText.textContent = "Native offline \u2014 using WASM";
     }
 
     function pushDaemonSettings() {
@@ -1671,7 +1785,7 @@
       urlErr.hidden = !err;
       urlErr.textContent = err || "";
       const partial = {
-        engineBackend: backendSelect.value,
+        engineBackend: normalizeBackend(config.engineBackend),
         daemonThreads: Math.max(0, Math.min(256, Number(threadsInput.value) || 0)),
         daemonHashMb: Math.max(16, Math.min(8192, Number(hashInput.value) || 256)),
       };
@@ -1691,7 +1805,6 @@
       }
     }
 
-    backendSelect.onchange = pushDaemonSettings;
     urlInput.onchange = pushDaemonSettings;
     threadsInput.onchange = pushDaemonSettings;
     hashInput.onchange = pushDaemonSettings;
@@ -1701,13 +1814,13 @@
       if (typeof probeDaemon !== "function") return;
       testBtn.disabled = true;
       testBtn.textContent = "...";
-      statusText.textContent = "Probing daemon...";
+      statusText.textContent = "Reconnecting...";
       Promise.resolve(probeDaemon())
         .then((res) => renderDaemonSnapshot(res))
         .catch(() => renderDaemonSnapshot(null))
         .finally(() => {
-          testBtn.disabled = (config.engineBackend || "auto") === "wasm";
-          testBtn.textContent = "Test";
+          testBtn.disabled = normalizeBackend(config.engineBackend) === "wasm";
+          testBtn.textContent = "Reconnect";
         });
     };
 
