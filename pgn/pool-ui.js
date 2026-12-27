@@ -383,11 +383,87 @@
     note.className = "ic-pool-note";
     note.textContent = "Skips known opening book & forced single-move plies automatically.";
 
+    const broRow = document.createElement("div");
+    broRow.className = "ic-pool-controls";
+    const broLbl = document.createElement("label");
+    broLbl.style.display = "inline-flex";
+    broLbl.style.alignItems = "center";
+    broLbl.style.gap = "6px";
+    broLbl.style.cursor = "pointer";
+    const broCb = document.createElement("input");
+    broCb.type = "checkbox";
+    broCb.checked = true;
+    const broSpan = document.createElement("span");
+    broSpan.textContent = "Bro Coach voice + bubble";
+    broLbl.appendChild(broCb);
+    broLbl.appendChild(broSpan);
+
+    const broBtn = document.createElement("button");
+    broBtn.type = "button";
+    broBtn.className = "ic-pool-btn";
+    broBtn.style.flex = "0 0 auto";
+    broBtn.style.padding = "5px 10px";
+    broBtn.textContent = "Bro React";
+    broBtn.onclick = () => {
+      if (
+        typeof window.IchessCustomCoach === "undefined" ||
+        typeof window.IchessMoveDetector === "undefined"
+      ) {
+        status.textContent = "Custom coach module unavailable.";
+        return;
+      }
+      const pgnText = textarea.value.trim();
+      const hasPositions = parsePgnToPositions(pgnText);
+      const broCfg = {
+        coach: "custom:bro",
+        speach: broCb.checked,
+        showSubtitles: true,
+        menuTheme: document.documentElement.classList.contains("dark") ||
+          localStorage.getItem("chessh_dark_mode") !== "0"
+          ? "dark"
+          : "light",
+      };
+      if (hasPositions.length >= 2 && typeof Chess === "function") {
+        const chess = new Chess();
+        if (chess.load_pgn(pgnText, { sloppy: true })) {
+          const hist = chess.history({ verbose: true });
+          const replay = new Chess();
+          let lastInteresting = null;
+          for (let i = 0; i < hist.length; i += 1) {
+            const fenBefore = replay.fen();
+            const mv = hist[i];
+            replay.move(mv);
+            const fenAfter = replay.fen();
+            const tags = window.IchessMoveDetector.detectTags({
+              fenBefore,
+              fenAfter,
+              moveObj: mv,
+              playerColor: mv.color,
+              moveNumber: Math.floor(i / 2) + 1,
+            });
+            if (tags.some((t) => t !== "book" && t !== "good")) {
+              lastInteresting = { fenBefore, fenAfter, moveObj: mv, playerColor: mv.color, moveNumber: Math.floor(i / 2) + 1, force: true };
+            }
+          }
+          if (lastInteresting) {
+            window.IchessCustomCoach.handleMove(lastInteresting, broCfg);
+            status.textContent = `Bro reacted to ${lastInteresting.moveObj.san}`;
+            return;
+          }
+        }
+      }
+      window.IchessCustomCoach.triggerEvent("custom:bro", "game_start", broCfg);
+      status.textContent = "Bro hype check triggered";
+    };
+    broRow.appendChild(broLbl);
+    broRow.appendChild(broBtn);
+
     body.appendChild(textarea);
     body.appendChild(controls);
     body.appendChild(progressTrack);
     body.appendChild(status);
     body.appendChild(actions);
+    body.appendChild(broRow);
     body.appendChild(note);
 
     panel.appendChild(head);

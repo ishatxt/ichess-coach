@@ -904,6 +904,295 @@
       color: var(--ic-accent);
       margin-left: auto;
     }
+
+    /* ── Custom Coach Cards ─────────────────────────────────────────────── */
+    .ic-custom-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .ic-custom-card {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--ic-border-strong);
+      background: var(--ic-surface-2);
+      color: var(--ic-text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.16s var(--ic-ease), background 0.16s var(--ic-ease), transform 0.16s var(--ic-ease);
+    }
+    .ic-custom-card:hover {
+      border-color: var(--ic-accent-border);
+      background: var(--ic-surface-3);
+      transform: translateY(-1px);
+    }
+    .ic-custom-card.ic-active {
+      border-color: #22c58b;
+      background: rgba(34, 197, 139, 0.11);
+      box-shadow: 0 0 0 1px rgba(34, 197, 139, 0.25);
+    }
+    .ic-light .ic-custom-card.ic-active {
+      border-color: #169468;
+      background: rgba(34, 197, 139, 0.12);
+    }
+    .ic-custom-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--ic-border-strong);
+      background: #14171d;
+    }
+    .ic-custom-card.ic-active .ic-custom-avatar {
+      border-color: #22c58b;
+    }
+    .ic-custom-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+    .ic-custom-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ic-custom-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ic-text);
+      letter-spacing: -0.01em;
+    }
+    .ic-custom-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(212, 175, 90, 0.16);
+      border: 1px solid rgba(212, 175, 90, 0.44);
+      color: var(--ic-accent);
+      white-space: nowrap;
+    }
+    .ic-custom-desc {
+      font-size: 11px;
+      color: var(--ic-text-secondary);
+      line-height: 1.3;
+    }
+    .ic-custom-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--ic-border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: transparent;
+      flex-shrink: 0;
+    }
+    .ic-custom-card.ic-active .ic-custom-check {
+      background: #22c58b;
+      border-color: #22c58b;
+      color: #0e1312;
+    }
+
+    /* ── Floating Custom Coach Speech Bubble ────────────────────────────── */
+    .ic-coach-bubble {
+      pointer-events: auto;
+      position: fixed;
+      right: 22px;
+      bottom: 24px;
+      z-index: 2147483644;
+      width: min(352px, calc(100vw - 28px));
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(18, 21, 26, 0.90);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(212, 175, 90, 0.58);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      color: var(--ic-text);
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      opacity: 0;
+      transform: translateY(14px) scale(0.975);
+      transition: opacity 0.22s var(--ic-ease), transform 0.24s var(--ic-ease), border-color 0.2s var(--ic-ease);
+    }
+    .ic-coach-bubble[hidden] {
+      display: none !important;
+    }
+    .ic-coach-bubble.ic-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .ic-coach-bubble.ic-dragging {
+      cursor: grabbing;
+      transition: none;
+    }
+    .ic-light .ic-coach-bubble {
+      background: rgba(250, 248, 243, 0.94);
+      box-shadow: 0 16px 40px rgba(24, 20, 14, 0.18), 0 0 0 1px rgba(24, 20, 14, 0.06);
+    }
+    .ic-coach-bubble.ic-mood-hype,
+    .ic-coach-bubble.ic-mood-proud {
+      border-color: rgba(34, 197, 139, 0.72);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.46), 0 0 0 1px rgba(34, 197, 139, 0.18);
+    }
+    .ic-coach-bubble.ic-mood-roast,
+    .ic-coach-bubble.ic-mood-shocked {
+      border-color: rgba(239, 68, 68, 0.72);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.46), 0 0 0 1px rgba(239, 68, 68, 0.18);
+    }
+    .ic-coach-bubble.ic-mood-chill {
+      border-color: rgba(212, 175, 90, 0.65);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(212, 175, 90, 0.14);
+    }
+    .ic-light .ic-coach-bubble.ic-mood-hype,
+    .ic-light .ic-coach-bubble.ic-mood-proud {
+      border-color: #169468;
+      box-shadow: 0 14px 36px rgba(24, 20, 14, 0.16), 0 0 0 1px rgba(22, 148, 104, 0.18);
+    }
+    .ic-light .ic-coach-bubble.ic-mood-roast,
+    .ic-light .ic-coach-bubble.ic-mood-shocked {
+      border-color: #dc2626;
+      box-shadow: 0 14px 36px rgba(24, 20, 14, 0.16), 0 0 0 1px rgba(220, 38, 38, 0.16);
+    }
+    .ic-light .ic-coach-bubble.ic-mood-chill {
+      border-color: #a9812e;
+      box-shadow: 0 14px 36px rgba(24, 20, 14, 0.16), 0 0 0 1px rgba(169, 129, 46, 0.14);
+    }
+    .ic-bubble-avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+    }
+    .ic-bubble-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      object-fit: cover;
+      border: 1px solid var(--ic-border-strong);
+      background: #14171d;
+      display: block;
+    }
+    .ic-bubble-badge {
+      position: absolute;
+      right: -5px;
+      bottom: -4px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 4px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, "Space Mono", monospace;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      border: 1.5px solid var(--ic-surface);
+      background: #d4af5a;
+      color: #14161a;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .ic-bubble-badge[hidden] {
+      display: none !important;
+    }
+    .ic-mood-hype .ic-bubble-badge,
+    .ic-mood-proud .ic-bubble-badge {
+      background: #22c58b;
+      color: #0b1913;
+    }
+    .ic-mood-roast .ic-bubble-badge,
+    .ic-mood-shocked .ic-bubble-badge {
+      background: #ef4444;
+      color: #ffffff;
+    }
+    .ic-mood-chill .ic-bubble-badge {
+      background: #d4af5a;
+      color: #191610;
+    }
+    .ic-bubble-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1;
+      padding-right: 18px;
+    }
+    .ic-bubble-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ic-bubble-name {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ic-accent);
+    }
+    .ic-mood-hype .ic-bubble-name,
+    .ic-mood-proud .ic-bubble-name {
+      color: #22c58b;
+    }
+    .ic-mood-roast .ic-bubble-name,
+    .ic-mood-shocked .ic-bubble-name {
+      color: #ef4444;
+    }
+    .ic-light .ic-mood-hype .ic-bubble-name,
+    .ic-light .ic-mood-proud .ic-bubble-name {
+      color: #12805a;
+    }
+    .ic-light .ic-mood-roast .ic-bubble-name,
+    .ic-light .ic-mood-shocked .ic-bubble-name {
+      color: #c81e1e;
+    }
+    .ic-bubble-text {
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.42;
+      color: var(--ic-text);
+      word-break: break-word;
+    }
+    .ic-bubble-close {
+      appearance: none;
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ic-text-muted);
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 0.14s var(--ic-ease), background 0.14s var(--ic-ease);
+    }
+    .ic-bubble-close:hover {
+      color: var(--ic-text);
+      background: var(--ic-surface-3);
+    }
   `;
 
   let hostEl = null;
@@ -999,6 +1288,253 @@
   function hideSubtitle() {
     if (subtitleEl) {
       subtitleEl.classList.remove("ic-visible");
+    }
+  }
+
+  // ── Floating Custom Coach Speech Bubble (Shadow DOM isolated) ────────────
+  let bubbleEl = null;
+  let bubbleAvatar = null;
+  let bubbleBadge = null;
+  let bubbleName = null;
+  let bubbleText = null;
+  let bubbleHideTimer = null;
+  let bubbleRemoveTimer = null;
+  let bubbleHovered = false;
+  let bubbleRemainingMs = 0;
+  let bubbleTimerStartedAt = 0;
+  let bubblePos = null; // { left, top } once user drags
+  let bubbleDragCleanup = null;
+
+  function clearBubbleTimers() {
+    if (bubbleHideTimer) {
+      clearTimeout(bubbleHideTimer);
+      bubbleHideTimer = null;
+    }
+    if (bubbleRemoveTimer) {
+      clearTimeout(bubbleRemoveTimer);
+      bubbleRemoveTimer = null;
+    }
+  }
+
+  function scheduleBubbleHide(delayMs) {
+    clearBubbleTimers();
+    if (!bubbleEl) return;
+    bubbleRemainingMs = Math.max(800, Number(delayMs) || 2500);
+    if (bubbleHovered) return;
+    bubbleTimerStartedAt = Date.now();
+    bubbleHideTimer = setTimeout(() => {
+      bubbleHideTimer = null;
+      hideCoachBubble();
+    }, bubbleRemainingMs);
+  }
+
+  function hideCoachBubble() {
+    clearBubbleTimers();
+    if (!bubbleEl) return;
+    bubbleEl.classList.remove("ic-visible");
+    bubbleRemoveTimer = setTimeout(() => {
+      bubbleRemoveTimer = null;
+      if (bubbleEl && !bubbleEl.classList.contains("ic-visible")) {
+        bubbleEl.hidden = true;
+      }
+    }, 240);
+  }
+
+  function notifyCoachAudioEnd(bufferMs = 2500) {
+    if (!bubbleEl || bubbleEl.hidden) return;
+    scheduleBubbleHide(bufferMs);
+  }
+
+  function ensureBubbleElement(root) {
+    if (bubbleEl && root.contains(bubbleEl)) return bubbleEl;
+    if (typeof bubbleDragCleanup === "function") {
+      bubbleDragCleanup();
+      bubbleDragCleanup = null;
+    }
+
+    bubbleEl = document.createElement("aside");
+    bubbleEl.className = "ic-coach-bubble ic-mood-chill";
+    bubbleEl.hidden = true;
+    bubbleEl.setAttribute("role", "status");
+    bubbleEl.setAttribute("aria-live", "polite");
+    bubbleEl.setAttribute("aria-label", "Coach commentary");
+
+    const avatarWrap = document.createElement("div");
+    avatarWrap.className = "ic-bubble-avatar-wrap";
+    bubbleAvatar = document.createElement("img");
+    bubbleAvatar.className = "ic-bubble-avatar";
+    bubbleAvatar.alt = "Coach avatar";
+    bubbleBadge = document.createElement("span");
+    bubbleBadge.className = "ic-bubble-badge";
+    bubbleBadge.hidden = true;
+    avatarWrap.appendChild(bubbleAvatar);
+    avatarWrap.appendChild(bubbleBadge);
+
+    const body = document.createElement("div");
+    body.className = "ic-bubble-body";
+    const head = document.createElement("div");
+    head.className = "ic-bubble-head";
+    bubbleName = document.createElement("span");
+    bubbleName.className = "ic-bubble-name";
+    head.appendChild(bubbleName);
+    bubbleText = document.createElement("div");
+    bubbleText.className = "ic-bubble-text";
+    body.appendChild(head);
+    body.appendChild(bubbleText);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "ic-bubble-close";
+    closeBtn.setAttribute("aria-label", "Dismiss coach commentary");
+    closeBtn.textContent = "\u00d7";
+    closeBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideCoachBubble();
+    });
+
+    bubbleEl.appendChild(avatarWrap);
+    bubbleEl.appendChild(body);
+    bubbleEl.appendChild(closeBtn);
+
+    // Pause auto-hide on hover
+    bubbleEl.addEventListener("mouseenter", () => {
+      bubbleHovered = true;
+      if (bubbleHideTimer) {
+        clearTimeout(bubbleHideTimer);
+        bubbleHideTimer = null;
+        const elapsed = Date.now() - bubbleTimerStartedAt;
+        bubbleRemainingMs = Math.max(800, bubbleRemainingMs - elapsed);
+      }
+    });
+    bubbleEl.addEventListener("mouseleave", () => {
+      bubbleHovered = false;
+      if (bubbleEl && bubbleEl.classList.contains("ic-visible") && bubbleRemainingMs > 0) {
+        scheduleBubbleHide(bubbleRemainingMs);
+      }
+    });
+
+    // Drag with strict viewport clamping
+    let dragging = false;
+    let offX = 0;
+    let offY = 0;
+
+    function beginDrag(x, y) {
+      const rect = bubbleEl.getBoundingClientRect();
+      dragging = true;
+      bubbleEl.classList.add("ic-dragging");
+      bubbleEl.style.right = "auto";
+      bubbleEl.style.bottom = "auto";
+      bubbleEl.style.left = `${rect.left}px`;
+      bubbleEl.style.top = `${rect.top}px`;
+      offX = x - rect.left;
+      offY = y - rect.top;
+    }
+
+    function moveDrag(x, y) {
+      if (!dragging) return;
+      const rect = bubbleEl.getBoundingClientRect();
+      const clamped = clampPosition(x - offX, y - offY, rect.width || 340, rect.height || 84, 10);
+      bubblePos = clamped;
+      bubbleEl.style.left = `${clamped.left}px`;
+      bubbleEl.style.top = `${clamped.top}px`;
+    }
+
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      bubbleEl.classList.remove("ic-dragging");
+    }
+
+    const onDown = (e) => {
+      if (e.target === closeBtn) return;
+      beginDrag(e.clientX, e.clientY);
+      e.preventDefault();
+    };
+    const onMove = (e) => moveDrag(e.clientX, e.clientY);
+    const onUp = () => endDrag();
+    const onResize = () => {
+      if (!bubblePos || !bubbleEl || bubbleEl.hidden) return;
+      const rect = bubbleEl.getBoundingClientRect();
+      bubblePos = clampPosition(bubblePos.left, bubblePos.top, rect.width || 340, rect.height || 84, 10);
+      bubbleEl.style.left = `${bubblePos.left}px`;
+      bubbleEl.style.top = `${bubblePos.top}px`;
+    };
+
+    bubbleEl.addEventListener("mousedown", onDown);
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    window.addEventListener("resize", onResize);
+
+    bubbleDragCleanup = () => {
+      bubbleEl.removeEventListener("mousedown", onDown);
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      window.removeEventListener("resize", onResize);
+    };
+
+    root.appendChild(bubbleEl);
+    return bubbleEl;
+  }
+
+  function showCoachBubble({
+    coachName = "Bro",
+    avatarUrl = null,
+    badge = "",
+    mood = "chill",
+    text = "",
+    holdMs = 4500,
+    manualEnd = false,
+  } = {}) {
+    if (!text) return;
+    const root = ensureRoot();
+    const el = ensureBubbleElement(root);
+    clearBubbleTimers();
+
+    const safeMood = ["hype", "proud", "roast", "shocked", "chill"].includes(mood)
+      ? mood
+      : "chill";
+    el.className = `ic-coach-bubble ic-mood-${safeMood}`;
+
+    if (avatarUrl) {
+      bubbleAvatar.src = avatarUrl;
+      bubbleAvatar.style.display = "block";
+    } else {
+      bubbleAvatar.style.display = "none";
+    }
+
+    if (badge) {
+      bubbleBadge.textContent = String(badge);
+      bubbleBadge.hidden = false;
+    } else {
+      bubbleBadge.hidden = true;
+    }
+
+    bubbleName.textContent = String(coachName || "Coach");
+    bubbleText.textContent = String(text);
+
+    if (bubblePos) {
+      el.style.right = "auto";
+      el.style.bottom = "auto";
+      el.style.left = `${bubblePos.left}px`;
+      el.style.top = `${bubblePos.top}px`;
+    } else {
+      el.style.left = "auto";
+      el.style.top = "auto";
+      el.style.right = "22px";
+      el.style.bottom = "24px";
+    }
+
+    el.hidden = false;
+    // Force reflow so transition always replays cleanly on new lines
+    void el.offsetWidth;
+    el.classList.add("ic-visible");
+
+    if (manualEnd) {
+      // Safety ceiling in case audio end event never arrives
+      scheduleBubbleHide(12000);
+    } else {
+      scheduleBubbleHide(holdMs);
     }
   }
 
@@ -1368,6 +1904,17 @@
     const status = document.createElement("div");
     status.className = "ic-subtitle";
 
+    function getCoachDisplayName(id) {
+      if (
+        typeof globalThis.IchessCustomCoach !== "undefined" &&
+        globalThis.IchessCustomCoach.isCustomCoachId(id)
+      ) {
+        const meta = globalThis.IchessCustomCoach.getCustomCoach(id);
+        return meta ? meta.name : String(id);
+      }
+      return COACH_NAMES[id] || String(id);
+    }
+
     function updateSubtitleText() {
       status.innerHTML = "";
       status.append("Depth ");
@@ -1375,7 +1922,7 @@
       d.textContent = String(config.depth2);
       status.append(d, " \u00b7 ");
       const c = document.createElement("strong");
-      c.textContent = COACH_NAMES[config.coach] || String(config.coach);
+      c.textContent = getCoachDisplayName(config.coach);
       status.append(c);
     }
     updateSubtitleText();
@@ -1442,13 +1989,86 @@
       item.onclick = () => {
         config.coach = numId;
         saveConfig(config);
-        grid.querySelectorAll(".ic-coach-item").forEach((el) => el.classList.remove("ic-active"));
+        body.querySelectorAll(".ic-coach-item, .ic-custom-card").forEach((el) => el.classList.remove("ic-active"));
         item.classList.add("ic-active");
         updateSubtitleText();
       };
       grid.appendChild(item);
     });
     body.appendChild(grid);
+
+    // Custom Coaches section (extensible registry)
+    const customCoaches =
+      typeof globalThis.IchessCustomCoach !== "undefined" &&
+      typeof globalThis.IchessCustomCoach.getCustomCoaches === "function"
+        ? globalThis.IchessCustomCoach.getCustomCoaches()
+        : [];
+    if (customCoaches.length > 0) {
+      const customLabel = document.createElement("div");
+      customLabel.className = "ic-section-label";
+      customLabel.textContent = "Custom";
+      body.appendChild(customLabel);
+
+      const customGrid = document.createElement("div");
+      customGrid.className = "ic-custom-grid";
+
+      customCoaches.forEach((meta) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.dataset.coachId = meta.configId;
+        card.className = [
+          "ic-custom-card",
+          config.coach === meta.configId ? "ic-active" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        const avatar = document.createElement("img");
+        avatar.className = "ic-custom-avatar";
+        avatar.alt = meta.name;
+        const avatarPath = `${meta.folder}/${meta.avatar}`;
+        avatar.src = typeof getAssetUrl === "function" ? getAssetUrl(avatarPath) : avatarPath;
+
+        const info = document.createElement("div");
+        info.className = "ic-custom-info";
+        const titleRow = document.createElement("div");
+        titleRow.className = "ic-custom-title-row";
+        const nameEl = document.createElement("span");
+        nameEl.className = "ic-custom-name";
+        nameEl.textContent = meta.name;
+        const tagEl = document.createElement("span");
+        tagEl.className = "ic-custom-tag";
+        tagEl.textContent = meta.tag;
+        titleRow.appendChild(nameEl);
+        titleRow.appendChild(tagEl);
+
+        const descEl = document.createElement("span");
+        descEl.className = "ic-custom-desc";
+        descEl.textContent = "Tactical hype commentary & instant voice fallback";
+        info.appendChild(titleRow);
+        info.appendChild(descEl);
+
+        const check = document.createElement("span");
+        check.className = "ic-custom-check";
+        check.setAttribute("aria-hidden", "true");
+        check.textContent = "\u2713";
+
+        card.appendChild(avatar);
+        card.appendChild(info);
+        card.appendChild(check);
+
+        card.onclick = () => {
+          config.coach = meta.configId;
+          saveConfig(config);
+          body.querySelectorAll(".ic-coach-item, .ic-custom-card").forEach((el) => el.classList.remove("ic-active"));
+          card.classList.add("ic-active");
+          updateSubtitleText();
+        };
+
+        customGrid.appendChild(card);
+      });
+      body.appendChild(customGrid);
+    }
 
     // Analysis section
     const analysisLabel = document.createElement("div");
@@ -1971,6 +2591,9 @@
     showToast,
     showSubtitle,
     hideSubtitle,
+    showCoachBubble,
+    hideCoachBubble,
+    notifyCoachAudioEnd,
     showUpdateBanner,
     createAccuracyWidget,
     removeAccuracyWidget,

@@ -1,0 +1,1232 @@
+{
+  "id": "bro",
+  "name": "Bro",
+  "tag": "Hype Slang",
+  "version": "1.0.0",
+  "description": "High-energy, clean chess-bro commentary with tactical awareness and sharp timing.",
+  "avatar": "avatar.svg",
+  "voice": {
+    "defaultBackend": "edge",
+    "preferredVoice": "en-US-AndrewMultilingualNeural",
+    "rate": 1.08,
+    "pitch": 1.0,
+    "hypeRate": 1.15,
+    "hypePitch": 1.07
+  },
+  "tags": {
+    "tactic_checkmate": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "#",
+      "lines": [
+        {
+          "id": "checkmate_01",
+          "text": "BOOM! {san} — CHECKMATE, bro! Pack it up, send them straight to the lobby!",
+          "tts_text": "Boom! Checkmate, bro! Pack it up, send them straight to the lobby!",
+          "audio": "checkmate_01.mp3"
+        },
+        {
+          "id": "checkmate_02",
+          "text": "GGs in the chat! {san} just shut the lights off on their king. Absolute clinic, bro!",
+          "tts_text": "GGs in the chat! You just shut the lights off on their king. Absolute clinic, bro!",
+          "audio": "checkmate_02.mp3"
+        },
+        {
+          "id": "checkmate_03",
+          "text": "Oh, it's OVER over! {san} is mate! Someone call an Uber for that king!",
+          "tts_text": "Oh, it's over over! That is checkmate! Someone call an Uber for that king!",
+          "audio": "checkmate_03.mp3"
+        },
+        {
+          "id": "checkmate_04",
+          "text": "No escape, no prayers, no mercy! {san} is pure checkmate. Drop the mic, bro!",
+          "tts_text": "No escape, no prayers, no mercy! That is pure checkmate. Drop the mic, bro!",
+          "audio": "checkmate_04.mp3"
+        },
+        {
+          "id": "checkmate_05",
+          "text": "Chef's kiss! {san} locks the king in a box. Frame this game and hang it up!",
+          "tts_text": "Chef's kiss! That locks the king in a box. Frame this game and hang it up!",
+          "audio": "checkmate_05.mp3"
+        },
+        {
+          "id": "checkmate_06",
+          "text": "That king had zero exit squares, bro! {san} — cold-blooded checkmate!",
+          "tts_text": "That king had zero exit squares, bro! Cold-blooded checkmate!",
+          "audio": "checkmate_06.mp3"
+        }
+      ]
+    },
+    "brilliant_rook_sacrifice": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!!",
+      "lines": [
+        {
+          "id": "rook_sac_01",
+          "text": "YO! He sacrificed... THE ROOOOOOOK! {san} on {square}, bro! Absolute cinema!",
+          "tts_text": "Yo! He sacrificed... THE ROOOOOK! Bro, absolute cinema!",
+          "audio": "rook_sac_01.mp3"
+        },
+        {
+          "id": "rook_sac_02",
+          "text": "STOP EVERYTHING! You just tossed the ROOK onto {square} with {san} and it's winning?! Legend!",
+          "tts_text": "Stop everything! You just tossed the rook and it's winning? Legend!",
+          "audio": "rook_sac_02.mp3"
+        },
+        {
+          "id": "rook_sac_03",
+          "text": "Bro woke up and chose chaos — THE ROOOOOOK on {square}! Eval says {eval}!",
+          "tts_text": "Bro woke up and chose chaos! The rook sacrifice is completely winning!",
+          "audio": "rook_sac_03.mp3"
+        },
+        {
+          "id": "rook_sac_04",
+          "text": "You really left the rook hanging on {square} just to flex?! {san} is disgusting, bro!",
+          "tts_text": "You really left the rook hanging just to flex? That move is disgusting, bro!",
+          "audio": "rook_sac_04.mp3"
+        },
+        {
+          "id": "rook_sac_05",
+          "text": "AND HE SACRIFICES... THE ROOK! {san} just broke their brain in half!",
+          "tts_text": "And he sacrifices... THE ROOK! You just broke their brain in half!",
+          "audio": "rook_sac_05.mp3"
+        },
+        {
+          "id": "rook_sac_06",
+          "text": "Full send on the rook, bro! {san} is straight out of a highlight reel!",
+          "tts_text": "Full send on the rook, bro! That is straight out of a highlight reel!",
+          "audio": "rook_sac_06.mp3"
+        }
+      ]
+    },
+    "brilliant_queen_sacrifice": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!!",
+      "lines": [
+        {
+          "id": "queen_sac_01",
+          "text": "OH MY DAYS! He sacrificed... THE QUEEEEEEN! {san} is unreal, bro!",
+          "tts_text": "Oh my days! He sacrificed... THE QUEEN! That is unreal, bro!",
+          "audio": "queen_sac_01.mp3"
+        },
+        {
+          "id": "queen_sac_02",
+          "text": "NO WAY you just chucked the queen onto {square}! {san} deserves a standing ovation!",
+          "tts_text": "No way you just chucked the queen! That move deserves a standing ovation!",
+          "audio": "queen_sac_02.mp3"
+        },
+        {
+          "id": "queen_sac_03",
+          "text": "Wait, hold my coffee — THAT'S A QUEEN SACRIFICE! {san} and the bar says {eval}!",
+          "tts_text": "Wait, hold my coffee! That is a queen sacrifice and the eval bar loves it!",
+          "audio": "queen_sac_03.mp3"
+        },
+        {
+          "id": "queen_sac_04",
+          "text": "Ice in the veins, bro! You dropped the queen with {san} like it's a spare pawn!",
+          "tts_text": "Ice in the veins, bro! You dropped the queen like it's a spare pawn!",
+          "audio": "queen_sac_04.mp3"
+        },
+        {
+          "id": "queen_sac_05",
+          "text": "That's a career highlight! {san} — throwing the whole queen at their head and winning!",
+          "tts_text": "That's a career highlight! Throwing the whole queen at their head and winning!",
+          "audio": "queen_sac_05.mp3"
+        },
+        {
+          "id": "queen_sac_06",
+          "text": "Somebody check the opponent's pulse! {san} is a certified queen sacrifice!",
+          "tts_text": "Somebody check the opponent's pulse! That is a certified queen sacrifice!",
+          "audio": "queen_sac_06.mp3"
+        }
+      ]
+    },
+    "brilliant_piece_sacrifice": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!!",
+      "lines": [
+        {
+          "id": "piece_sac_01",
+          "text": "OHH! Spicy {piece} sacrifice on {square}! {san} is cooking with jet fuel, bro!",
+          "tts_text": "Oh! Spicy piece sacrifice! You are cooking with jet fuel, bro!",
+          "audio": "piece_sac_01.mp3"
+        },
+        {
+          "id": "piece_sac_02",
+          "text": "Bro just threw the {piece} right into the fire with {san} and it's {eval}! Nasty!",
+          "tts_text": "Bro just threw the piece right into the fire and it's winning! Nasty!",
+          "audio": "piece_sac_02.mp3"
+        },
+        {
+          "id": "piece_sac_03",
+          "text": "Big brain energy! {san} sacrifices the {piece} on {square} and they cannot touch it!",
+          "tts_text": "Big brain energy! That sacrifices the piece and they cannot even touch it!",
+          "audio": "piece_sac_03.mp3"
+        },
+        {
+          "id": "piece_sac_04",
+          "text": "That {piece} just signed up for legend status! {san} is a work of art, bro!",
+          "tts_text": "That piece just signed up for legend status! That move is a work of art, bro!",
+          "audio": "piece_sac_04.mp3"
+        },
+        {
+          "id": "piece_sac_05",
+          "text": "Who needs material when you have vibes like {san}? Brilliant {piece} sac!",
+          "tts_text": "Who needs material when you have vibes like that? Brilliant piece sacrifice!",
+          "audio": "piece_sac_05.mp3"
+        },
+        {
+          "id": "piece_sac_06",
+          "text": "Calculated sacrifice alert! {san} turns that {piece} into pure dynamite!",
+          "tts_text": "Calculated sacrifice alert! That turns a minor piece into pure dynamite!",
+          "audio": "piece_sac_06.mp3"
+        }
+      ]
+    },
+    "blunder_mate_in_1": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "roast",
+      "badge": "??",
+      "lines": [
+        {
+          "id": "mate_in_1_01",
+          "text": "BRO, NO! {san} hangs MATE IN ONE! Close your eyes and pray they miss it!",
+          "tts_text": "Bro, no! That hangs mate in one! Close your eyes and pray they miss it!",
+          "audio": "mate_in_1_01.mp3"
+        },
+        {
+          "id": "mate_in_1_02",
+          "text": "Whoa, whoa, red alert! {san} just rolled out the red carpet for mate in one!",
+          "tts_text": "Whoa, whoa, red alert! You just rolled out the red carpet for mate in one!",
+          "audio": "mate_in_1_02.mp3"
+        },
+        {
+          "id": "mate_in_1_03",
+          "text": "Bro forgot the king is still on the board! {san} walks straight into mate in one!",
+          "tts_text": "Bro forgot the king is still on the board! You walked straight into mate in one!",
+          "audio": "mate_in_1_03.mp3"
+        },
+        {
+          "id": "mate_in_1_04",
+          "text": "Delete the tape! {san} just gifted them a literal mate in one. Hold your breath!",
+          "tts_text": "Delete the tape! You just gifted them a literal mate in one. Hold your breath!",
+          "audio": "mate_in_1_04.mp3"
+        },
+        {
+          "id": "mate_in_1_05",
+          "text": "My heart just stopped, bro — {san} allows mate in one! Please be blind, opponent!",
+          "tts_text": "My heart just stopped, bro! That allows mate in one! Please miss it, opponent!",
+          "audio": "mate_in_1_05.mp3"
+        },
+        {
+          "id": "mate_in_1_06",
+          "text": "Siren noises! {san} left the front door wide open for mate in one!",
+          "tts_text": "Siren noises! You left the front door wide open for mate in one!",
+          "audio": "mate_in_1_06.mp3"
+        }
+      ]
+    },
+    "blunder_missed_mate": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "shocked",
+      "badge": "??",
+      "lines": [
+        {
+          "id": "missed_mate_01",
+          "text": "BRO! You had forced CHECKMATE and played {san}?! I'm actually crying right now!",
+          "tts_text": "Bro! You had forced checkmate and missed it! I'm actually crying right now!",
+          "audio": "missed_mate_01.mp3"
+        },
+        {
+          "id": "missed_mate_02",
+          "text": "Wait a second! The checkmate was right there in front of you! {san} let them breathe!",
+          "tts_text": "Wait a second! The checkmate was right there in front of you, and you let them breathe!",
+          "audio": "missed_mate_02.mp3"
+        },
+        {
+          "id": "missed_mate_03",
+          "text": "You had the trophy in your hands and dropped it with {san}! Forced mate is gone!",
+          "tts_text": "You had the trophy in your hands and dropped it! Forced mate is gone!",
+          "audio": "missed_mate_03.mp3"
+        },
+        {
+          "id": "missed_mate_04",
+          "text": "No way, bro! You let the king walk off the plank for free instead of mating!",
+          "tts_text": "No way, bro! You let the king walk off the plank for free instead of mating!",
+          "audio": "missed_mate_04.mp3"
+        },
+        {
+          "id": "missed_mate_05",
+          "text": "The engine is screaming! You literally skipped a forced mate with {san}!",
+          "tts_text": "The engine is screaming! You literally skipped a forced mate!",
+          "audio": "missed_mate_05.mp3"
+        },
+        {
+          "id": "missed_mate_06",
+          "text": "Bro felt bad and spared their life. {san} threw away forced checkmate!",
+          "tts_text": "Bro felt bad and spared their life. You threw away forced checkmate!",
+          "audio": "missed_mate_06.mp3"
+        }
+      ]
+    },
+    "throw_winning_game": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "roast",
+      "badge": "??",
+      "lines": [
+        {
+          "id": "throw_win_01",
+          "text": "BRO, we were cruising at victory and {san} just threw the whole bag! Eval: {eval}!",
+          "tts_text": "Bro, we were cruising to victory and you just threw the whole bag!",
+          "audio": "throw_win_01.mp3"
+        },
+        {
+          "id": "throw_win_02",
+          "text": "Up a mile and we play {san}?! That's an Olympic-level fumble, bro!",
+          "tts_text": "Up a mile and we play that? That's an Olympic-level fumble, bro!",
+          "audio": "throw_win_02.mp3"
+        },
+        {
+          "id": "throw_win_03",
+          "text": "The eval bar just fell off a cliff! From totally winning straight down to {eval}!",
+          "tts_text": "The eval bar just fell off a cliff! From totally winning straight down to equal!",
+          "audio": "throw_win_03.mp3"
+        },
+        {
+          "id": "throw_win_04",
+          "text": "How did we go from free win to fighting for our life?! {san} is tragic, bro!",
+          "tts_text": "How did we go from free win to fighting for our life? That is tragic, bro!",
+          "audio": "throw_win_04.mp3"
+        },
+        {
+          "id": "throw_win_05",
+          "text": "We had the easiest game of our lives and {san} flipped the table! Lock back in!",
+          "tts_text": "We had the easiest game of our lives and you flipped the table! Lock back in!",
+          "audio": "throw_win_05.mp3"
+        },
+        {
+          "id": "throw_win_06",
+          "text": "Charity season started early! {san} just donated the entire advantage back!",
+          "tts_text": "Charity season started early! You just donated the entire advantage back!",
+          "audio": "throw_win_06.mp3"
+        }
+      ]
+    },
+    "blunder_hangs_queen": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "roast",
+      "badge": "??",
+      "lines": [
+        {
+          "id": "hang_queen_01",
+          "text": "WAIT A MINUTE — {san} just HUNG THE QUEEN! Free giveaway, zero receipt!",
+          "tts_text": "Wait a minute! You just hung the queen! Free giveaway, zero receipt!",
+          "audio": "hang_queen_01.mp3"
+        },
+        {
+          "id": "hang_queen_02",
+          "text": "Your queen is literally screaming for help right now, bro! Look at that board!",
+          "tts_text": "Your queen is literally screaming for help right now, bro! Look at that board!",
+          "audio": "hang_queen_02.mp3"
+        },
+        {
+          "id": "hang_queen_03",
+          "text": "Botez Gambit activated! {san} just handed over the queen on a silver platter!",
+          "tts_text": "Botez Gambit activated! You just handed over the queen on a silver platter!",
+          "audio": "hang_queen_03.mp3"
+        },
+        {
+          "id": "hang_queen_04",
+          "text": "Bro, nooo! Not the queen! She deserved so much better than {san}!",
+          "tts_text": "Bro, no! Not the queen! She deserved so much better than that move!",
+          "audio": "hang_queen_04.mp3"
+        },
+        {
+          "id": "hang_queen_05",
+          "text": "Quick, distract them before they see your hanging queen! Eval crashed to {eval}!",
+          "tts_text": "Quick, distract them before they see your hanging queen!",
+          "audio": "hang_queen_05.mp3"
+        },
+        {
+          "id": "hang_queen_06",
+          "text": "That's a nine-point donation, bro! {san} leaves the queen wide open!",
+          "tts_text": "That's a nine-point donation, bro! You left the queen wide open!",
+          "audio": "hang_queen_06.mp3"
+        }
+      ]
+    },
+    "blunder_hangs_rook": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "roast",
+      "badge": "??",
+      "lines": [
+        {
+          "id": "hang_rook_01",
+          "text": "Oof, bro! {san} leaves the ROOK hanging out to dry! Pray they don't look left!",
+          "tts_text": "Oof, bro! That leaves the rook hanging out to dry! Pray they don't notice!",
+          "audio": "hang_rook_01.mp3"
+        },
+        {
+          "id": "hang_rook_02",
+          "text": "Bro, your rook is just standing there unprotected! Not like a sacrifice — like a gift!",
+          "tts_text": "Bro, your rook is just standing there unprotected! Not a sacrifice, just a gift!",
+          "audio": "hang_rook_02.mp3"
+        },
+        {
+          "id": "hang_rook_03",
+          "text": "Five free points alert! {san} just parked the rook right in front of them!",
+          "tts_text": "Five free points alert! You just parked the rook right in front of them!",
+          "audio": "hang_rook_03.mp3"
+        },
+        {
+          "id": "hang_rook_04",
+          "text": "That rook didn't sign up for this, bro! {san} hangs it clean!",
+          "tts_text": "That rook didn't sign up for this, bro! You hung it clean!",
+          "audio": "hang_rook_04.mp3"
+        },
+        {
+          "id": "hang_rook_05",
+          "text": "Uh oh, we're losing a whole rook after {san}! Eval dipped to {eval}!",
+          "tts_text": "Uh oh, we are losing a whole rook after that move!",
+          "audio": "hang_rook_05.mp3"
+        },
+        {
+          "id": "hang_rook_06",
+          "text": "No compensation on that one, chef — {san} just dropped a clean rook!",
+          "tts_text": "No compensation on that one, chef! You just dropped a clean rook!",
+          "audio": "hang_rook_06.mp3"
+        }
+      ]
+    },
+    "comeback_swing": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "proud",
+      "badge": "!",
+      "lines": [
+        {
+          "id": "comeback_01",
+          "text": "PLOT TWIST OF THE CENTURY! {san} just flipped this game from dead lost to {eval}!",
+          "tts_text": "Plot twist of the century! You just flipped this game from dead lost to winning!",
+          "audio": "comeback_01.mp3"
+        },
+        {
+          "id": "comeback_02",
+          "text": "NEVER QUIT, BRO! {san} just pulled off a full anime comeback!",
+          "tts_text": "Never quit, bro! You just pulled off a full anime comeback!",
+          "audio": "comeback_02.mp3"
+        },
+        {
+          "id": "comeback_03",
+          "text": "Call the fire department! We were down bad and {san} just stole the momentum!",
+          "tts_text": "Call the fire department! We were down bad and you just stole the momentum!",
+          "audio": "comeback_03.mp3"
+        },
+        {
+          "id": "comeback_04",
+          "text": "Bro refused to lose! {san} swings it all the way back to {eval}!",
+          "tts_text": "Bro refused to lose! You swung it all the way back into the driver's seat!",
+          "audio": "comeback_04.mp3"
+        },
+        {
+          "id": "comeback_05",
+          "text": "From ashes to glory! What a turnaround with {san}!",
+          "tts_text": "From ashes to glory! What a turnaround!",
+          "audio": "comeback_05.mp3"
+        },
+        {
+          "id": "comeback_06",
+          "text": "They thought it was over — you said 'nah, hold my rook.' {san} flips it!",
+          "tts_text": "They thought it was over, and you said nah, watch this. Huge comeback!",
+          "audio": "comeback_06.mp3"
+        }
+      ]
+    },
+    "tactic_en_passant": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!",
+      "lines": [
+        {
+          "id": "en_passant_01",
+          "text": "YESSS! EN PASSANT! {san} — the sacred rule! The chess gods smile on you, bro!",
+          "tts_text": "Yes! En passant! The sacred rule! The chess gods smile on you, bro!",
+          "audio": "en_passant_01.mp3"
+        },
+        {
+          "id": "en_passant_02",
+          "text": "Ooh, the spicy French pawn capture! {san} — always play en passant when you can!",
+          "tts_text": "Ooh, the spicy French pawn capture! Always play en passant when you can!",
+          "audio": "en_passant_02.mp3"
+        },
+        {
+          "id": "en_passant_03",
+          "text": "They're gonna think the game is glitched! {san} — textbook en passant, bro!",
+          "tts_text": "They're gonna think the game is glitched! Textbook en passant, bro!",
+          "audio": "en_passant_03.mp3"
+        },
+        {
+          "id": "en_passant_04",
+          "text": "Hit 'em with the secret move! {san} snags that pawn right out of thin air!",
+          "tts_text": "Hit them with the secret move! You snagged that pawn right out of thin air!",
+          "audio": "en_passant_04.mp3"
+        },
+        {
+          "id": "en_passant_05",
+          "text": "Certified en passant enjoyer! {san} gets automatic respect points!",
+          "tts_text": "Certified en passant enjoyer! That gets automatic respect points!",
+          "audio": "en_passant_05.mp3"
+        },
+        {
+          "id": "en_passant_06",
+          "text": "Wait, illegal move?! Nah bro, just {san} en passant flex!",
+          "tts_text": "Wait, illegal move? Nah bro, just a clean en passant flex!",
+          "audio": "en_passant_06.mp3"
+        }
+      ]
+    },
+    "tactic_underpromotion": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!!",
+      "lines": [
+        {
+          "id": "underpromo_01",
+          "text": "WAIT A SECOND — UNDERPROMOTION?! {san} is pure disrespect, bro! I love it!",
+          "tts_text": "Wait a second! Underpromotion? That is pure disrespect, bro! I love it!",
+          "audio": "underpromo_01.mp3"
+        },
+        {
+          "id": "underpromo_02",
+          "text": "Didn't even need a queen! {san} — flexing the underpromotion on {square}!",
+          "tts_text": "Didn't even need a queen! Flexing the underpromotion, bro!",
+          "audio": "underpromo_02.mp3"
+        },
+        {
+          "id": "underpromo_03",
+          "text": "200 IQ underpromotion alert! {san} just cooked up a masterpiece!",
+          "tts_text": "Two hundred I Q underpromotion alert! You just cooked up a masterpiece!",
+          "audio": "underpromo_03.mp3"
+        },
+        {
+          "id": "underpromo_04",
+          "text": "Bro skipped the queen button for {san}! Style points off the chart!",
+          "tts_text": "Bro skipped the queen button! Style points off the chart!",
+          "audio": "underpromo_04.mp3"
+        },
+        {
+          "id": "underpromo_05",
+          "text": "That's illegal levels of swagger — {san} underpromotion on {square}!",
+          "tts_text": "That's illegal levels of swagger! What an underpromotion!",
+          "audio": "underpromo_05.mp3"
+        }
+      ]
+    },
+    "tactic_promotion": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!",
+      "lines": [
+        {
+          "id": "promo_01",
+          "text": "PROMOTION! That little pawn just graduated with honors on {square}! {san}!",
+          "tts_text": "Promotion! That little pawn just graduated with honors!",
+          "audio": "promo_01.mp3"
+        },
+        {
+          "id": "promo_02",
+          "text": "Started from the bottom, now we're crowned! {san} hits the board, bro!",
+          "tts_text": "Started from the bottom, now we're crowned! Huge promotion, bro!",
+          "audio": "promo_02.mp3"
+        },
+        {
+          "id": "promo_03",
+          "text": "Fresh {piece} just spawned on {square}! Good luck stopping that, opponent!",
+          "tts_text": "Fresh piece just spawned in! Good luck stopping that, opponent!",
+          "audio": "promo_03.mp3"
+        },
+        {
+          "id": "promo_04",
+          "text": "Cash out the pawn! {san} transforms into pure firepower!",
+          "tts_text": "Cash out the pawn! That transforms into pure firepower!",
+          "audio": "promo_04.mp3"
+        },
+        {
+          "id": "promo_05",
+          "text": "Bro walked all the way down the board and got promoted! {san}!",
+          "tts_text": "Bro walked all the way down the board and got promoted!",
+          "audio": "promo_05.mp3"
+        },
+        {
+          "id": "promo_06",
+          "text": "Glow-up of the century! {san} brings the new boss onto {square}!",
+          "tts_text": "Glow-up of the century! That brings a brand new boss onto the board!",
+          "audio": "promo_06.mp3"
+        }
+      ]
+    },
+    "tactic_fork": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!",
+      "lines": [
+        {
+          "id": "fork_01",
+          "text": "DING DING DING! FORK ALERT! {san} on {square} just tagged two pieces at once!",
+          "tts_text": "Ding ding ding! Fork alert! You just tagged two pieces at once!",
+          "audio": "fork_01.mp3"
+        },
+        {
+          "id": "fork_02",
+          "text": "Grab a napkin, bro — {san} is serving up a juicy double-attack fork!",
+          "tts_text": "Grab a napkin, bro! You are serving up a juicy double-attack fork!",
+          "audio": "fork_02.mp3"
+        },
+        {
+          "id": "fork_03",
+          "text": "OH, THAT'S NASTY! Pick one to save, opponent — {san} hits BOTH!",
+          "tts_text": "Oh, that's nasty! Pick one to save, opponent, because that hits both!",
+          "audio": "fork_03.mp3"
+        },
+        {
+          "id": "fork_04",
+          "text": "Two-for-one special! Your {piece} on {square} just opened a drive-thru fork!",
+          "tts_text": "Two-for-one special! That piece just opened a drive-thru fork!",
+          "audio": "fork_04.mp3"
+        },
+        {
+          "id": "fork_05",
+          "text": "Snap! {san} puts them in a lose-lose dilemma. Love to see it, bro!",
+          "tts_text": "Snap! That puts them in a lose-lose dilemma. Love to see it, bro!",
+          "audio": "fork_05.mp3"
+        },
+        {
+          "id": "fork_06",
+          "text": "Clean fork on {square}! Eval jumps to {eval} — chef's special!",
+          "tts_text": "Clean fork! That is the chef's special right there!",
+          "audio": "fork_06.mp3"
+        }
+      ]
+    },
+    "tactic_castle": {
+      "priority": 3,
+      "chance": 0.75,
+      "mood": "chill",
+      "badge": "★",
+      "lines": [
+        {
+          "id": "castle_01",
+          "text": "King tucked in, rook connected — {san}. Cozy and solid, bro.",
+          "tts_text": "King tucked in, rook connected. Cozy and solid, bro.",
+          "audio": "castle_01.mp3"
+        },
+        {
+          "id": "castle_02",
+          "text": "Safety first! {san} puts the king in the VIP lounge.",
+          "tts_text": "Safety first! Putting the king in the V I P lounge.",
+          "audio": "castle_02.mp3"
+        },
+        {
+          "id": "castle_03",
+          "text": "Nice {san}, bro. Clean castle, no center drama for the king.",
+          "tts_text": "Nice castle, bro. No center drama for the king.",
+          "audio": "castle_03.mp3"
+        },
+        {
+          "id": "castle_04",
+          "text": "Smart castle! Rook enters the chat and the king gets a bodyguard.",
+          "tts_text": "Smart castle! Rook enters the chat and the king gets a bodyguard.",
+          "audio": "castle_04.mp3"
+        }
+      ]
+    },
+    "streak_best_3": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "proud",
+      "badge": "★",
+      "lines": [
+        {
+          "id": "streak_best_01",
+          "text": "Three engine moves in a row?! Bro is literally locking in — who gave you the headset?!",
+          "tts_text": "Three engine moves in a row? Bro is literally locking in!",
+          "audio": "streak_best_01.mp3"
+        },
+        {
+          "id": "streak_best_02",
+          "text": "HAT TRICK! {san} makes three straight heaters! You're seeing the matrix right now!",
+          "tts_text": "Hat trick! Three straight heaters! You are seeing the matrix right now!",
+          "audio": "streak_best_02.mp3"
+        },
+        {
+          "id": "streak_best_03",
+          "text": "On a heater, bro! Three best-tier moves back-to-back-to-back. Keep cooking!",
+          "tts_text": "On a heater, bro! Three top-tier moves back to back. Keep cooking!",
+          "audio": "streak_best_03.mp3"
+        },
+        {
+          "id": "streak_best_04",
+          "text": "Bro is playing like a grandmaster on espresso! {san} keeps the streak blazing!",
+          "tts_text": "Bro is playing like a grandmaster on espresso! The streak keeps blazing!",
+          "audio": "streak_best_04.mp3"
+        }
+      ]
+    },
+    "streak_blunder_2": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "roast",
+      "badge": "?",
+      "lines": [
+        {
+          "id": "streak_blunder_01",
+          "text": "Hold up, bro — two rough ones in a row! Take a deep breath and shake it off.",
+          "tts_text": "Hold up, bro! Two rough ones in a row. Take a deep breath and shake it off.",
+          "audio": "streak_blunder_01.mp3"
+        },
+        {
+          "id": "streak_blunder_02",
+          "text": "Timeout! Back-to-back oopsies! Hands off the mouse for two seconds, reset the vibes.",
+          "tts_text": "Timeout! Back-to-back oopsies! Hands off the mouse for two seconds and reset.",
+          "audio": "streak_blunder_02.mp3"
+        },
+        {
+          "id": "streak_blunder_03",
+          "text": "Careful, chef — the tilt meter is blinking after {san}. Slow it down and scan!",
+          "tts_text": "Careful, chef! The tilt meter is blinking. Slow it down and scan the board!",
+          "audio": "streak_blunder_03.mp3"
+        },
+        {
+          "id": "streak_blunder_04",
+          "text": "Bro, we're slipping! Two mistakes stacked — look for checks and captures first!",
+          "tts_text": "Bro, we are slipping! Two mistakes stacked. Look for checks and captures first!",
+          "audio": "streak_blunder_04.mp3"
+        }
+      ]
+    },
+    "game_start": {
+      "priority": 3,
+      "chance": 1.0,
+      "mood": "chill",
+      "badge": "▶",
+      "lines": [
+        {
+          "id": "game_start_01",
+          "text": "Alright bro, fresh game! Control the center, don't hang anything silly, let's cook!",
+          "tts_text": "Alright bro, fresh game! Control the center, stay sharp, let's cook!",
+          "audio": "game_start_01.mp3"
+        },
+        {
+          "id": "game_start_02",
+          "text": "Clock's ticking, vibes are high. Show them what we practiced, bro!",
+          "tts_text": "Clock's ticking, vibes are high. Show them what we practiced, bro!",
+          "audio": "game_start_02.mp3"
+        },
+        {
+          "id": "game_start_03",
+          "text": "New board, clean slate. Let's make this one highlight-worthy!",
+          "tts_text": "New board, clean slate. Let's make this one highlight-worthy!",
+          "audio": "game_start_03.mp3"
+        },
+        {
+          "id": "game_start_04",
+          "text": "Let's ride! Remember: checks, captures, attacks — and zero free pieces.",
+          "tts_text": "Let's ride! Checks, captures, attacks, and zero free pieces.",
+          "audio": "game_start_04.mp3"
+        }
+      ]
+    },
+    "game_win": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "proud",
+      "badge": "W",
+      "lines": [
+        {
+          "id": "game_win_01",
+          "text": "DUB SECURED! Big victory energy, bro — queue the next one or end on a high note!",
+          "tts_text": "Dub secured! Big victory energy, bro!",
+          "audio": "game_win_01.mp3"
+        },
+        {
+          "id": "game_win_02",
+          "text": "Another W in the trophy case! You played with heart out there, bro!",
+          "tts_text": "Another W in the trophy case! You played with heart out there, bro!",
+          "audio": "game_win_02.mp3"
+        },
+        {
+          "id": "game_win_03",
+          "text": "GG EZ? Nah, well-earned dub! Proud of you, chef!",
+          "tts_text": "Well-earned dub! Proud of you, chef!",
+          "audio": "game_win_03.mp3"
+        },
+        {
+          "id": "game_win_04",
+          "text": "And the rating climbs! Clean win, go grab a victory sip of water, bro!",
+          "tts_text": "And the rating climbs! Clean win, bro!",
+          "audio": "game_win_04.mp3"
+        }
+      ]
+    },
+    "game_loss": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "chill",
+      "badge": "L",
+      "lines": [
+        {
+          "id": "game_loss_01",
+          "text": "Tough loss, bro, no stress. Even legends drop games — check the PGN and bounce back!",
+          "tts_text": "Tough loss, bro, no stress. Even legends drop games. Bounce back stronger!",
+          "audio": "game_loss_01.mp3"
+        },
+        {
+          "id": "game_loss_02",
+          "text": "Unlucky one, chef. Take the lesson, leave the tilt, and come back hotter!",
+          "tts_text": "Unlucky one, chef. Take the lesson, leave the tilt, and come back hotter!",
+          "audio": "game_loss_02.mp3"
+        },
+        {
+          "id": "game_loss_03",
+          "text": "They got us this time — fair play. Next game is our revenge arc, bro!",
+          "tts_text": "They got us this time, fair play. Next game is our revenge arc, bro!",
+          "audio": "game_loss_03.mp3"
+        },
+        {
+          "id": "game_loss_04",
+          "text": "All good, bro! Every L is just free coaching. Shake it off and load up.",
+          "tts_text": "All good, bro! Every loss is just free coaching. Shake it off!",
+          "audio": "game_loss_04.mp3"
+        }
+      ]
+    },
+    "brilliant": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "hype",
+      "badge": "!!",
+      "lines": [
+        {
+          "id": "brilliant_01",
+          "text": "DOUBLE EXCLAMATION! {san} is literally a work of art! Bro is HIM!",
+          "tts_text": "Double exclamation! That move is literally a work of art!",
+          "audio": "brilliant_01.mp3"
+        },
+        {
+          "id": "brilliant_02",
+          "text": "OHH! BRILLIANT! {san} just broke the engine's mind! Eval: {eval}!",
+          "tts_text": "Oh! Brilliant! You just broke the engine's mind!",
+          "audio": "brilliant_02.mp3"
+        },
+        {
+          "id": "brilliant_03",
+          "text": "Put {san} in a museum right now! Absolutely unreal vision, bro!",
+          "tts_text": "Put that move in a museum right now! Absolutely unreal vision, bro!",
+          "audio": "brilliant_03.mp3"
+        },
+        {
+          "id": "brilliant_04",
+          "text": "Double bang! {san} on {square} is straight magic — take a bow!",
+          "tts_text": "Double bang! That move is straight magic! Take a bow!",
+          "audio": "brilliant_04.mp3"
+        },
+        {
+          "id": "brilliant_05",
+          "text": "You just found a move ninety-nine percent of players miss! {san} is insane!",
+          "tts_text": "You just found a move ninety-nine percent of players miss! Insane!",
+          "audio": "brilliant_05.mp3"
+        },
+        {
+          "id": "brilliant_06",
+          "text": "Stop the presses! {san} is glowing bright emerald — pure genius, bro!",
+          "tts_text": "Stop the presses! That move is pure genius, bro!",
+          "audio": "brilliant_06.mp3"
+        }
+      ]
+    },
+    "great": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "proud",
+      "badge": "!",
+      "lines": [
+        {
+          "id": "great_01",
+          "text": "Only move energy! {san} keeps the whole ship sailing. Huge find, bro!",
+          "tts_text": "Only move energy! That keeps the whole ship sailing. Huge find, bro!",
+          "audio": "great_01.mp3"
+        },
+        {
+          "id": "great_02",
+          "text": "Clutch gene activated! {san} was the exact bullet we needed!",
+          "tts_text": "Clutch gene activated! That was the exact bullet we needed!",
+          "audio": "great_02.mp3"
+        },
+        {
+          "id": "great_03",
+          "text": "WHOA, sharp eye! {san} nails the only winning try. Respect!",
+          "tts_text": "Whoa, sharp eye! That nails the only winning try. Respect!",
+          "audio": "great_03.mp3"
+        },
+        {
+          "id": "great_04",
+          "text": "Great move, bro! {san} turns pressure into pure gold ({eval}).",
+          "tts_text": "Great move, bro! That turns pressure into pure gold!",
+          "audio": "great_04.mp3"
+        },
+        {
+          "id": "great_05",
+          "text": "Threaded the needle with {san}! That's ice-cold calculation.",
+          "tts_text": "Threaded the needle! That is ice-cold calculation.",
+          "audio": "great_05.mp3"
+        },
+        {
+          "id": "great_06",
+          "text": "Buzzer-beater find! {san} on {square} saves the day!",
+          "tts_text": "Buzzer-beater find! That move saves the day!",
+          "audio": "great_06.mp3"
+        }
+      ]
+    },
+    "best": {
+      "priority": 2,
+      "chance": 0.3,
+      "mood": "proud",
+      "badge": "★",
+      "lines": [
+        {
+          "id": "best_01",
+          "text": "Top engine choice — {san}. Clean, crisp, no wasted motion.",
+          "tts_text": "Top engine choice. Clean, crisp, no wasted motion.",
+          "audio": "best_01.mp3"
+        },
+        {
+          "id": "best_02",
+          "text": "Money! {san} is the exact move the machine wanted.",
+          "tts_text": "Money! That is the exact move the machine wanted.",
+          "audio": "best_02.mp3"
+        },
+        {
+          "id": "best_03",
+          "text": "Spot on, bro. {san} keeps us humming at {eval}.",
+          "tts_text": "Spot on, bro. That keeps us humming.",
+          "audio": "best_03.mp3"
+        },
+        {
+          "id": "best_04",
+          "text": "Best move on the board! Quiet flex with {san}.",
+          "tts_text": "Best move on the board! Quiet flex.",
+          "audio": "best_04.mp3"
+        },
+        {
+          "id": "best_05",
+          "text": "Laser accurate, chef — {san} hits the bullseye.",
+          "tts_text": "Laser accurate, chef! Right on the bullseye.",
+          "audio": "best_05.mp3"
+        }
+      ]
+    },
+    "excellent": {
+      "priority": 2,
+      "chance": 0.4,
+      "mood": "chill",
+      "badge": "✓",
+      "lines": [
+        {
+          "id": "excellent_01",
+          "text": "Super clean {san}, bro. Keeping the position tight.",
+          "tts_text": "Super clean move, bro. Keeping the position tight.",
+          "audio": "excellent_01.mp3"
+        },
+        {
+          "id": "excellent_02",
+          "text": "Smooth as butter! {san} stays right near the top line.",
+          "tts_text": "Smooth as butter! Right near the top line.",
+          "audio": "excellent_02.mp3"
+        },
+        {
+          "id": "excellent_03",
+          "text": "Nice touch with {san}. Solid chess, zero drama.",
+          "tts_text": "Nice touch. Solid chess, zero drama.",
+          "audio": "excellent_03.mp3"
+        },
+        {
+          "id": "excellent_04",
+          "text": "I like that {san}, bro — steady hand.",
+          "tts_text": "I like that move, bro. Steady hand.",
+          "audio": "excellent_04.mp3"
+        }
+      ]
+    },
+    "good": {
+      "priority": 1,
+      "chance": 0.3,
+      "mood": "chill",
+      "badge": "✓",
+      "lines": [
+        {
+          "id": "good_01",
+          "text": "Decent move with {san}. We're still very much in the game.",
+          "tts_text": "Decent move. We're still very much in the game.",
+          "audio": "good_01.mp3"
+        },
+        {
+          "id": "good_02",
+          "text": "Totally playable, bro — {san} holds it together.",
+          "tts_text": "Totally playable, bro. That holds it together.",
+          "audio": "good_02.mp3"
+        },
+        {
+          "id": "good_03",
+          "text": "Solid enough! Keep scanning for something spicy after {san}.",
+          "tts_text": "Solid enough! Keep scanning for something spicy.",
+          "audio": "good_03.mp3"
+        },
+        {
+          "id": "good_04",
+          "text": "Alright, {san} works. Stay sharp on the next turn.",
+          "tts_text": "Alright, that works. Stay sharp on the next turn.",
+          "audio": "good_04.mp3"
+        }
+      ]
+    },
+    "book": {
+      "priority": 1,
+      "chance": 0.3,
+      "mood": "chill",
+      "badge": "📖",
+      "lines": [
+        {
+          "id": "book_01",
+          "text": "Pure theory, bro — {san} straight out of the textbook.",
+          "tts_text": "Pure theory, bro. Straight out of the textbook.",
+          "audio": "book_01.mp3"
+        },
+        {
+          "id": "book_02",
+          "text": "Oh, bro actually studied! {san} is stamped book.",
+          "tts_text": "Oh, bro actually studied! That move is stamped book.",
+          "audio": "book_02.mp3"
+        },
+        {
+          "id": "book_03",
+          "text": "Still on the autopilot highway with {san}. Easy cruising.",
+          "tts_text": "Still on the autopilot highway. Easy cruising.",
+          "audio": "book_03.mp3"
+        },
+        {
+          "id": "book_04",
+          "text": "Book move {san} — grandmasters nod in approval.",
+          "tts_text": "Book move. Grandmasters nod in approval.",
+          "audio": "book_04.mp3"
+        }
+      ]
+    },
+    "forced": {
+      "priority": 2,
+      "chance": 0.5,
+      "mood": "chill",
+      "badge": "□",
+      "lines": [
+        {
+          "id": "forced_01",
+          "text": "Only legal move, bro — {san} practically played itself.",
+          "tts_text": "Only legal move, bro. That practically played itself.",
+          "audio": "forced_01.mp3"
+        },
+        {
+          "id": "forced_02",
+          "text": "No choices on the menu, just {san}. Moving right along.",
+          "tts_text": "No choices on the menu. Moving right along.",
+          "audio": "forced_02.mp3"
+        },
+        {
+          "id": "forced_03",
+          "text": "Forced reply {san}. Now let's see what they've got.",
+          "tts_text": "Forced reply. Now let's see what they've got.",
+          "audio": "forced_03.mp3"
+        }
+      ]
+    },
+    "inaccuracy": {
+      "priority": 2,
+      "chance": 0.65,
+      "mood": "chill",
+      "badge": "?!",
+      "lines": [
+        {
+          "id": "inaccuracy_01",
+          "text": "Little sloppy there, bro — {san} gave them a tiny window ({eval}).",
+          "tts_text": "Little sloppy there, bro. That gave them a tiny window.",
+          "audio": "inaccuracy_01.mp3"
+        },
+        {
+          "id": "inaccuracy_02",
+          "text": "Eh, {san} isn't the sharpest, chef. Still fixable though.",
+          "tts_text": "Eh, not the sharpest move, chef. Still fixable though.",
+          "audio": "inaccuracy_02.mp3"
+        },
+        {
+          "id": "inaccuracy_03",
+          "text": "Slight eyebrow raise on {san}. Double-check the reply!",
+          "tts_text": "Slight eyebrow raise on that one. Double-check the reply!",
+          "audio": "inaccuracy_03.mp3"
+        },
+        {
+          "id": "inaccuracy_04",
+          "text": "Not tragic, just a mild wobble with {san}. Dial back in.",
+          "tts_text": "Not tragic, just a mild wobble. Dial back in.",
+          "audio": "inaccuracy_04.mp3"
+        }
+      ]
+    },
+    "mistake": {
+      "priority": 3,
+      "chance": 1.0,
+      "mood": "shocked",
+      "badge": "?",
+      "lines": [
+        {
+          "id": "mistake_01",
+          "text": "Ooh, yikes — {san} slipped a bit! Eval moved to {eval}. Tighten up, bro.",
+          "tts_text": "Ooh, yikes! That slipped a bit. Tighten up, bro.",
+          "audio": "mistake_01.mp3"
+        },
+        {
+          "id": "mistake_02",
+          "text": "Wait, why did we do {san}?! That lets them right back in the door!",
+          "tts_text": "Wait, why did we play that? That lets them right back in the door!",
+          "audio": "mistake_02.mp3"
+        },
+        {
+          "id": "mistake_03",
+          "text": "Little spicy in the wrong direction, bro! {san} is a real mistake.",
+          "tts_text": "Little spicy in the wrong direction, bro! That is a real mistake.",
+          "audio": "mistake_03.mp3"
+        },
+        {
+          "id": "mistake_04",
+          "text": "Oof, we had better than {san}. Check your tactical radar next move!",
+          "tts_text": "Oof, we had better than that. Check your tactical radar next move!",
+          "audio": "mistake_04.mp3"
+        },
+        {
+          "id": "mistake_05",
+          "text": "Speed bump! {san} just handed over some initiative.",
+          "tts_text": "Speed bump! That just handed over some initiative.",
+          "audio": "mistake_05.mp3"
+        },
+        {
+          "id": "mistake_06",
+          "text": "Not our finest hour, chef — {san} missed a cleaner square.",
+          "tts_text": "Not our finest hour, chef. That missed a cleaner square.",
+          "audio": "mistake_06.mp3"
+        }
+      ]
+    },
+    "miss": {
+      "priority": 4,
+      "chance": 1.0,
+      "mood": "shocked",
+      "badge": "×",
+      "lines": [
+        {
+          "id": "miss_01",
+          "text": "AGH, bro! There was a HUGE shot there and {san} walked right past it!",
+          "tts_text": "Ugh, bro! There was a huge shot there and you walked right past it!",
+          "audio": "miss_01.mp3"
+        },
+        {
+          "id": "miss_02",
+          "text": "So close! They gave us a gift and {san} said 'no thanks, I'm good.'",
+          "tts_text": "So close! They gave us a gift and you said no thanks.",
+          "audio": "miss_02.mp3"
+        },
+        {
+          "id": "miss_03",
+          "text": "Missed tactic alert! You're gonna smack your forehead when you see that one after {san}.",
+          "tts_text": "Missed tactic alert! You're gonna smack your forehead in the review!",
+          "audio": "miss_03.mp3"
+        },
+        {
+          "id": "miss_04",
+          "text": "Bro blinked and missed the knock-out punch! {san} lets them off the hook.",
+          "tts_text": "Bro blinked and missed the knockout punch! That lets them off the hook.",
+          "audio": "miss_04.mp3"
+        },
+        {
+          "id": "miss_05",
+          "text": "We left free points on the table with {san}! Still time to punish them later.",
+          "tts_text": "We left free points on the table! Still time to punish them later.",
+          "audio": "miss_05.mp3"
+        },
+        {
+          "id": "miss_06",
+          "text": "The engine is facepalming right now — {san} passed on a banger!",
+          "tts_text": "The engine is facepalming right now! We passed on a banger!",
+          "audio": "miss_06.mp3"
+        }
+      ]
+    },
+    "blunder": {
+      "priority": 5,
+      "chance": 1.0,
+      "mood": "roast",
+      "badge": "??",
+      "lines": [
+        {
+          "id": "blunder_01",
+          "text": "BRO, WHAT WAS THAT?! {san} just dropped the eval straight to {eval}!",
+          "tts_text": "Bro, what was that? The eval bar just took a nosedive!",
+          "audio": "blunder_01.mp3"
+        },
+        {
+          "id": "blunder_02",
+          "text": "OUCH! Double question mark! My eyes need ice after {san}!",
+          "tts_text": "Ouch! Double question mark! My eyes need ice after that move!",
+          "audio": "blunder_02.mp3"
+        },
+        {
+          "id": "blunder_03",
+          "text": "Mouse slip? Please tell me {san} was a mouse slip, bro!",
+          "tts_text": "Mouse slip? Please tell me that was a mouse slip, bro!",
+          "audio": "blunder_03.mp3"
+        },
+        {
+          "id": "blunder_04",
+          "text": "Full panic mode! {san} is going straight into the blooper reel!",
+          "tts_text": "Full panic mode! That is going straight into the blooper reel!",
+          "audio": "blunder_04.mp3"
+        },
+        {
+          "id": "blunder_05",
+          "text": "Wait, wait — take it back! Oh right, you can't. {san} hurts, bro!",
+          "tts_text": "Wait, wait, take it back! Oh right, you can't. That one hurts, bro!",
+          "audio": "blunder_05.mp3"
+        },
+        {
+          "id": "blunder_06",
+          "text": "Big oof! {san} just tanked us to {eval}. Poker face on, don't flinch!",
+          "tts_text": "Big oof! Poker face on, bro, don't flinch!",
+          "audio": "blunder_06.mp3"
+        }
+      ]
+    }
+  }
+}

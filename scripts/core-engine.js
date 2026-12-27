@@ -493,11 +493,25 @@ function createSimpleAccuracyDisplay(
 }
 
 // ─── Coach Engine (lazy offscreen hub client) ──────────────────────────────
+function isCustomCoachActive(coachId) {
+  return Boolean(
+    typeof IchessCustomCoach !== "undefined" &&
+      IchessCustomCoach.isCustomCoachId(coachId),
+  );
+}
+
+function isAnyCoachActive(coachId) {
+  return Boolean(
+    isCustomCoachActive(coachId) ||
+      (typeof coachId === "number" && coachId < 988),
+  );
+}
+
 function resolveCoachEntry(coachId) {
-  if (coachId !== undefined && coachId !== null && coachId < 988 && coachs[coachId]) {
+  if (typeof coachId === "number" && coachId < 988 && coachs[coachId]) {
     return coachs[coachId];
   }
-  if (config.moveClassification && coachs[0]) {
+  if ((isCustomCoachActive(coachId) || config.moveClassification) && coachs[0]) {
     return coachs[0];
   }
   return null;
@@ -602,7 +616,7 @@ let coach = null;
 
 function syncCoachInstance() {
   const needed =
-    (config.coach !== undefined && config.coach < 988) ||
+    isAnyCoachActive(config.coach) ||
     Boolean(config.moveClassification);
   if (needed && !coach) {
     coach = new CoachEngine();
@@ -610,9 +624,18 @@ function syncCoachInstance() {
     coach.hardStop();
     coach = null;
   }
+  if (isCustomCoachActive(config.coach)) {
+    IchessCustomCoach.preloadCoach(config.coach);
+  }
 }
 
 function onCoachChanged(newCoach) {
+  if (typeof IchessCustomCoach !== "undefined") {
+    IchessCustomCoach.stopAudio();
+  }
+  if (typeof IchessUI !== "undefined" && typeof IchessUI.hideCoachBubble === "function") {
+    IchessUI.hideCoachBubble();
+  }
   config.coach = newCoach;
   syncCoachInstance();
 }

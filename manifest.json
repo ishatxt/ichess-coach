@@ -61,6 +61,8 @@
       ],
       "js": [
         "engine/chess_min.js",
+        "scripts/custom-coach-detector.js",
+        "scripts/custom-coach-engine.js",
         "scripts/ui-shell.js",
         "scripts/core.js",
         "scripts/core-engine.js",

@@ -11,10 +11,19 @@ function shouldRunKomodo() {
   );
 }
 
+function isCustomCoachSelected() {
+  return Boolean(
+    config &&
+      typeof IchessCustomCoach !== "undefined" &&
+      IchessCustomCoach.isCustomCoachId(config.coach),
+  );
+}
+
 function shouldRunTorch() {
   return Boolean(
     config &&
-      ((config.coach !== undefined && config.coach < 988) ||
+      (isCustomCoachSelected() ||
+        (typeof config.coach === "number" && config.coach < 988) ||
         config.moveClassification),
   );
 }
@@ -168,12 +177,28 @@ function buildModernEvalBar(boardContainer, initialScore = "0.0", initialColor =
   };
 }
 
-function handleCoachResult(result, getSide, statObj, shouldApply) {
+function handleCoachResult(result, getSide, statObj, shouldApply, extraCtx = {}) {
   if (!result || (typeof shouldApply === "function" && !shouldApply())) return;
-  if (config.speach && result.urlAudio) {
-    IchessEngineHub.playAudio(result.urlAudio);
+
+  if (isCustomCoachSelected()) {
+    // Suppress Torch stock audio/subtitle; hand tactical analysis to custom coach runtime
+    hideSubtitle();
+    IchessCustomCoach.handleMove(
+      {
+        fenBefore: extraCtx.fenBefore || "",
+        fenAfter: result.fen || extraCtx.fenAfter || "",
+        moveLan: result.moveLan || "",
+        classification: result.classificationName || "",
+        playerColor: getSide(),
+      },
+      config,
+    );
+  } else {
+    if (config.speach && result.urlAudio) {
+      IchessEngineHub.playAudio(result.urlAudio);
+    }
+    showSubtitle(result.sentence);
   }
-  showSubtitle(result.sentence);
 
   if (statObj && typeof statObj.update === "function") {
     statObj.update({
@@ -290,7 +315,10 @@ const start = () => {
   window.__ichessEnsureEvalBar = ensureEvalBar;
 
   function syncAccuracyWidget() {
-    const wantsWidget = Boolean(config.showAccWidget && config.coach < 998);
+    const wantsWidget = Boolean(
+      config.showAccWidget &&
+        (isCustomCoachSelected() || (typeof config.coach === "number" && config.coach < 998)),
+    );
     const exists =
       typeof IchessUI !== "undefined"
         ? IchessUI.hasAccuracyWidget()
@@ -320,6 +348,9 @@ const start = () => {
       if (moves.length > 0 && evalObj) {
         evalObj.update(moves[0].eval, mySide);
       }
+      if (moves.length > 0 && typeof IchessCustomCoach !== "undefined") {
+        IchessCustomCoach.updateEvalSnapshot(moves[0].eval, mySide);
+      }
     });
   }
 
@@ -330,17 +361,25 @@ const start = () => {
     clearHint();
     clearHighlightSquares();
     hideSubtitle();
+    if (typeof IchessCustomCoach !== "undefined") {
+      IchessCustomCoach.resetGame();
+    }
     IchessEngineHub.stopAudio();
     IchessEngineHub.cancel("all");
   }
 
   function onNewPosition(nextFen, nextUciCommand = "") {
     if (!nextFen || nextFen === lastFEN) return;
+    const prevFen = lastFEN;
     lastFEN = nextFen;
     fen_ = nextFen;
     clearHint();
     clearHighlightSquares();
     IchessEngineHub.stopAudio();
+    if (typeof IchessCustomCoach !== "undefined") {
+      IchessCustomCoach.stopAudio();
+      if (prevFen) IchessCustomCoach.recordFenBefore(prevFen);
+    }
 
     if (nextUciCommand && shouldRunTorch() && coach) {
       const elo = getElo(getSide());
@@ -349,7 +388,10 @@ const start = () => {
       coach
         .getChat(nextUciCommand, getSide(), whiteElo, blackElo)
         .then((result) =>
-          handleCoachResult(result, getSide, statObj, () => lastFEN === nextFen),
+          handleCoachResult(result, getSide, statObj, () => lastFEN === nextFen, {
+            fenBefore: prevFen,
+            fenAfter: nextFen,
+          }),
         );
     }
 
@@ -382,19 +424,27 @@ const start = () => {
       const sig = `${built.ply}|${built.uciCommand}`;
       if (sig === lastHistorySig) return;
       lastHistorySig = sig;
+      const prevFen = lastFEN;
       const nextFen = msg.fen || built.lastFen || fen_;
       lastFEN = nextFen;
       fen_ = nextFen;
       clearHint();
       clearHighlightSquares();
       IchessEngineHub.stopAudio();
+      if (typeof IchessCustomCoach !== "undefined") {
+        IchessCustomCoach.stopAudio();
+        if (prevFen) IchessCustomCoach.recordFenBefore(prevFen);
+      }
 
       if (shouldRunTorch() && coach) {
         const elo = getElo(getSide());
         coach
           .getChat(built.uciCommand, getSide(), elo?.white || 3200, elo?.black || 3200)
           .then((result) =>
-            handleCoachResult(result, getSide, statObj, () => lastHistorySig === sig),
+            handleCoachResult(result, getSide, statObj, () => lastHistorySig === sig, {
+              fenBefore: prevFen,
+              fenAfter: nextFen,
+            }),
           );
       }
 
@@ -425,6 +475,12 @@ const start = () => {
     }
 
     config = { ...config, ...newConfig };
+    if (!config.speach && typeof IchessCustomCoach !== "undefined") {
+      IchessCustomCoach.stopAudio();
+    }
+    if (!config.showSubtitles && typeof IchessUI !== "undefined" && typeof IchessUI.hideCoachBubble === "function") {
+      IchessUI.hideCoachBubble();
+    }
     if (typeof IchessUI !== "undefined") {
       IchessUI.setTheme(config.menuTheme || "dark");
     }

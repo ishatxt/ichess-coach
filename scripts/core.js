@@ -877,13 +877,21 @@ const _coachPfpMap = {
 };
 function showSubtitle(text) {
   if (!config.showSubtitles || !text || typeof IchessUI === "undefined") return;
-  const pfp = _coachPfpMap[config.coach];
-  const pfpUrl = pfp ? chrome.runtime.getURL("scripts/coach-assets/coach_pfp/" + pfp) : null;
+  let pfpUrl = null;
+  if (typeof IchessCustomCoach !== "undefined" && IchessCustomCoach.isCustomCoachId(config.coach)) {
+    pfpUrl = IchessCustomCoach.getCoachAvatarUrl(config.coach);
+  } else {
+    const pfp = _coachPfpMap[config.coach];
+    pfpUrl = pfp ? chrome.runtime.getURL("scripts/coach-assets/coach_pfp/" + pfp) : null;
+  }
   IchessUI.setTheme(config.menuTheme || "dark");
   IchessUI.showSubtitle(text, pfpUrl);
 }
 function hideSubtitle() {
-  if (typeof IchessUI !== "undefined") IchessUI.hideSubtitle();
+  if (typeof IchessUI !== "undefined") {
+    IchessUI.hideSubtitle();
+    if (typeof IchessUI.hideCoachBubble === "function") IchessUI.hideCoachBubble();
+  }
 }
 
 // ─── Initialize after all modules are loaded ────────────────────────────────
@@ -904,9 +912,17 @@ chrome.storage.local.get(["chessConfig"], (result) => {
     });
   }
 
+  if (typeof IchessCustomCoach !== "undefined" && IchessCustomCoach.isCustomCoachId(config.coach)) {
+    IchessCustomCoach.preloadCoach(config.coach);
+  }
+
   if (typeof syncCoachInstance === "function") {
     syncCoachInstance();
-  } else if (config.coach < 988 || config.moveClassification) {
+  } else if (
+    (typeof config.coach === "number" && config.coach < 988) ||
+    (typeof IchessCustomCoach !== "undefined" && IchessCustomCoach.isCustomCoachId(config.coach)) ||
+    config.moveClassification
+  ) {
     coach = new CoachEngine();
   }
 

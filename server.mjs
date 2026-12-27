@@ -33,8 +33,15 @@ function sendJson(res, status, data) {
 }
 
 const server = http.createServer((req, res) => {
-  const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const pathname = decodeURIComponent(reqUrl.pathname);
+  let reqUrl;
+  let pathname;
+  try {
+    reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    pathname = decodeURIComponent(reqUrl.pathname);
+  } catch {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Bad Request");
+  }
 
   if (pathname === "/api/health") {
     return sendJson(res, 200, { ok: true, name: "ichess-coach" });
@@ -100,8 +107,32 @@ const server = http.createServer((req, res) => {
     "Content-Type": contentType,
     "Cache-Control": "no-store",
   });
-  fs.createReadStream(filePath).pipe(res);
+  if (req.method === "HEAD") {
+    return res.end();
+  }
+  const stream = fs.createReadStream(filePath);
+  stream.on("error", () => {
+    if (!res.headersSent) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Internal Server Error");
+    } else {
+      res.destroy();
+    }
+  });
+  stream.pipe(res);
 });
+
+server.on("error", (err) => {
+  console.error("Failed to start iChess preview server:", err);
+  process.exit(1);
+});
+
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2000).unref();
+  });
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`iChess preview server running at http://localhost:${PORT}`);
